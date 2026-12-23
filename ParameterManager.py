@@ -223,12 +223,13 @@ def _populate_dropdown(dropdown, values, selected='', fallback=''):
         dropdown.listItems.item(0).isSelected = True
 
 
-def _refresh_parameter_dropdown_for_group(inputs, design, group_map, alias_map):
+def _refresh_parameter_dropdown_for_group(
+        inputs, design, group_map, alias_map, selected=None):
     group_name = _selected_name(_find_input(inputs, 'pm_group'))
     param_dd = _find_input(inputs, 'pm_parameter')
     names = [_parameter_display_name(p, alias_map)
              for p in _parameters_in_group(design, group_map, group_name, alias_map)]
-    current = _selected_name(param_dd)
+    current = _selected_name(param_dd) if selected is None else selected
     _populate_dropdown(
         param_dd, names,
         current if current in names else (names[0] if names else ''),
@@ -281,7 +282,7 @@ class CommandCreatedHandler(adsk.core.CommandCreatedEventHandler):
 
             inputs.addTextBoxCommandInput(
                 'pm_info', 'Parameter Manager',
-                '1. Select a group (or type a new group name).\n2. Edit an existing parameter, or add a new one. The other section is disabled while editing or adding.',
+                '1. Select a group (or type a new group name).\n2. Edit an existing parameter, or add a new one. The other section is disabled while editing or adding. The dialog stays open after applying changes.',
                 2, True)
 
             # Step 1: Select or create group
@@ -336,6 +337,7 @@ class CommandCreatedHandler(adsk.core.CommandCreatedEventHandler):
             on_input.reset_edit_baseline(inputs)
             _add_handlers(cmd.inputChanged, on_input)
             on_execute = ExecuteHandler()
+            on_execute.set_input_handler(on_input)
             _add_handlers(cmd.execute, on_execute)
         except:
             _ui.messageBox('Parameter Manager error:\n{}'.format(traceback.format_exc()))
@@ -373,7 +375,35 @@ class InputChangedHandler(adsk.core.InputChangedEventHandler):
 
 
 class ExecuteHandler(adsk.core.CommandEventHandler):
+    def set_input_handler(self, handler):
+        self._input_handler = handler
+
+    def _reset_after_success(
+            self, inputs, design, group_map, alias_map,
+            selected_group, selected_parameter=None):
+        _find_input(inputs, 'pm_new_group').value = ''
+        _find_input(inputs, 'pm_group_rename').value = ''
+        _find_input(inputs, 'pm_add_suffix').value = ''
+        _find_input(inputs, 'pm_add_expression').value = '0 mm'
+        _find_input(inputs, 'pm_add_unit').value = 'mm'
+        _find_input(inputs, 'pm_add_comment').value = ''
+        _populate_dropdown(
+            _find_input(inputs, 'pm_group_action'),
+            [_GROUP_ACTION_NONE, _GROUP_ACTION_RENAME, _GROUP_ACTION_DELETE],
+            _GROUP_ACTION_NONE)
+
+        groups = _groups_for_design(design, group_map)
+        if selected_group not in groups:
+            selected_group = groups[0]
+        _populate_dropdown(
+            _find_input(inputs, 'pm_group'), groups, selected_group)
+        _refresh_parameter_dropdown_for_group(
+            inputs, design, group_map, alias_map, selected_parameter)
+        _load_selected_parameter(inputs, design, group_map, alias_map)
+        self._input_handler.reset_edit_baseline(inputs)
+
     def notify(self, args):
+        args.isValidResult = False
         try:
             design = _active_design()
             if not design:
@@ -390,6 +420,9 @@ class ExecuteHandler(adsk.core.CommandEventHandler):
                 _rename_group(
                     design, selected_group, new_group_name, group_map, alias_map)
                 _save_group_map(design, group_map, alias_map)
+                self._reset_after_success(
+                    inputs, design, group_map, alias_map, new_group_name,
+                    _selected_name(_find_input(inputs, 'pm_parameter')))
                 _ui.messageBox(
                     'Parameter Manager: group "{}" renamed to "{}".'
                     .format(selected_group, new_group_name))
@@ -397,6 +430,8 @@ class ExecuteHandler(adsk.core.CommandEventHandler):
             if group_action == _GROUP_ACTION_DELETE:
                 _delete_group(design, selected_group, group_map, alias_map)
                 _save_group_map(design, group_map, alias_map)
+                self._reset_after_success(
+                    inputs, design, group_map, alias_map, _UNCLASSIFIED)
                 _ui.messageBox(
                     'Parameter Manager: group "{}" deleted. Its parameters were moved to Unclassified.'
                     .format(selected_group))
@@ -446,6 +481,14 @@ class ExecuteHandler(adsk.core.CommandEventHandler):
                     if has_alias:
                         alias_map[new_name] = requested_name
 
+                    selected_parameter = _parameter_display_name(param, alias_map)
+                else:
+                    selected_parameter = _selected_name(
+                        _find_input(inputs, 'pm_parameter'))
+            else:
+                selected_parameter = _selected_name(
+                    _find_input(inputs, 'pm_parameter'))
+
             # Add a new parameter when its name is filled.
             if add_name:
                 if not re.match(r'^[A-Za-z_][A-Za-z0-9_]*$', target_group):
@@ -474,8 +517,13 @@ class ExecuteHandler(adsk.core.CommandEventHandler):
                     raise RuntimeError('Fusion could not create the parameter "{}". Check the expression and unit.'.format(fusion_name))
                 group_map[fusion_name] = target_group
                 alias_map[fusion_name] = add_name
+                selected_group = target_group
+                selected_parameter = add_name
 
             _save_group_map(design, group_map, alias_map)
+            self._reset_after_success(
+                inputs, design, group_map, alias_map,
+                selected_group, selected_parameter)
             _ui.messageBox('Parameter Manager: changes applied.')
         except:
             _ui.messageBox('Parameter Manager could not apply the changes:\n{}'.format(traceback.format_exc()))
