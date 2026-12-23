@@ -20,6 +20,9 @@ _ATTR_KEY = 'groupMap'
 _ATTR_ALIAS_KEY = 'parameterAliasMap'
 _UNCLASSIFIED = 'Unclassified'
 _NO_PARAM = '(No parameters in this group)'
+_GROUP_ACTION_NONE = 'No group action'
+_GROUP_ACTION_RENAME = 'Rename selected group'
+_GROUP_ACTION_DELETE = 'Delete selected group'
 
 
 def _active_design():
@@ -97,6 +100,71 @@ def _parameters_in_group(design, group_map, group_name, alias_map=None):
     return params
 
 
+def _rename_group(design, old_group, new_group, group_map, alias_map):
+    if old_group == _UNCLASSIFIED:
+        raise ValueError('The Unclassified group cannot be renamed.')
+    if not re.match(r'^[A-Za-z_][A-Za-z0-9_]*$', new_group):
+        raise ValueError('Group names must start with a letter or underscore and contain only letters, numbers, and underscores.')
+    if new_group == old_group:
+        raise ValueError('The new group name is the same as the current name.')
+    if new_group in _groups_for_design(design, group_map):
+        raise ValueError('A group named "{}" already exists.'.format(new_group))
+
+    params = design.userParameters
+    group_params = _parameters_in_group(design, group_map, old_group, alias_map)
+    rename_pairs = []
+    planned_names = set()
+    for param in group_params:
+        old_name = param.name
+        if old_name in alias_map:
+            new_name = '{}_{}'.format(new_group, alias_map[old_name])
+            if new_name in planned_names or params.itemByName(new_name):
+                raise ValueError(
+                    'Cannot rename the group because Fusion parameter "{}" already exists.'
+                    .format(new_name))
+            planned_names.add(new_name)
+            rename_pairs.append((param, old_name, new_name))
+
+    for param, old_name, new_name in rename_pairs:
+        param.name = new_name
+        group_map.pop(old_name, None)
+        alias_map[new_name] = alias_map.pop(old_name)
+        group_map[new_name] = new_group
+
+    for param in group_params:
+        group_map[param.name] = new_group
+
+    for name, assigned_group in list(group_map.items()):
+        if assigned_group == old_group and not params.itemByName(name):
+            group_map.pop(name, None)
+
+
+def _delete_group(design, group_name, group_map, alias_map):
+    if group_name == _UNCLASSIFIED:
+        raise ValueError('The Unclassified group cannot be deleted.')
+
+    group_params = _parameters_in_group(design, group_map, group_name, alias_map)
+    unclassified_names = {
+        _parameter_display_name(param, alias_map)
+        for param in _parameters_in_group(
+            design, group_map, _UNCLASSIFIED, alias_map)
+    }
+    for param in group_params:
+        display_name = _parameter_display_name(param, alias_map)
+        if display_name in unclassified_names:
+            raise ValueError(
+                'Cannot delete this group because "{}" would duplicate a name in Unclassified.'
+                .format(display_name))
+        unclassified_names.add(display_name)
+
+    params = design.userParameters
+    for param in group_params:
+        group_map[param.name] = _UNCLASSIFIED
+    for name, assigned_group in list(group_map.items()):
+        if assigned_group == group_name and not params.itemByName(name):
+            group_map.pop(name, None)
+
+
 def _find_input(inputs, input_id):
     return inputs.itemById(input_id)
 
@@ -118,17 +186,22 @@ def _new_parameter_input_active(inputs):
 def _update_parameter_editor_state(inputs, edit_baseline):
     adding = _new_parameter_input_active(inputs)
     editing = _edit_parameter_values(inputs) != edit_baseline
+    group_action = _selected_name(_find_input(inputs, 'pm_group_action'))
+    managing_group = group_action != _GROUP_ACTION_NONE
 
     for input_id in ('pm_edit_title', 'pm_parameter', 'pm_name', 'pm_expression', 'pm_comment'):
         command_input = _find_input(inputs, input_id)
         if command_input:
-            command_input.isEnabled = not adding
+            command_input.isEnabled = not adding and not managing_group
     for input_id in (
             'pm_add_title', 'pm_add_suffix', 'pm_add_expression',
             'pm_add_unit', 'pm_add_comment'):
         command_input = _find_input(inputs, input_id)
         if command_input:
-            command_input.isEnabled = not editing
+            command_input.isEnabled = not editing and not managing_group
+    _find_input(inputs, 'pm_new_group').isEnabled = not managing_group
+    _find_input(inputs, 'pm_group_rename').isEnabled = (
+        group_action == _GROUP_ACTION_RENAME)
 
 
 def _selected_name(dropdown):
@@ -244,6 +317,18 @@ class CommandCreatedHandler(adsk.core.CommandCreatedEventHandler):
             inputs.addStringValueInput('pm_add_unit', 'Unit', 'mm')
             inputs.addStringValueInput('pm_add_comment', 'Comment', '')
 
+            inputs.addTextBoxCommandInput(
+                'pm_group_manage_title', '4. Manage selected group',
+                'Rename or delete the group selected in step 1.',
+                1, True)
+            group_action = inputs.addDropDownCommandInput(
+                'pm_group_action', 'Group action',
+                adsk.core.DropDownStyles.TextListDropDownStyle)
+            group_action.listItems.add(_GROUP_ACTION_NONE, True, '')
+            group_action.listItems.add(_GROUP_ACTION_RENAME, False, '')
+            group_action.listItems.add(_GROUP_ACTION_DELETE, False, '')
+            inputs.addStringValueInput('pm_group_rename', 'New group name', '')
+
             _refresh_parameter_dropdown_for_group(inputs, design, group_map, alias_map)
             _load_selected_parameter(inputs, design, group_map, alias_map)
 
@@ -267,7 +352,8 @@ class InputChangedHandler(adsk.core.InputChangedEventHandler):
             if changed.id in (
                     'pm_new_group', 'pm_add_suffix', 'pm_add_expression',
                     'pm_add_unit', 'pm_add_comment',
-                    'pm_name', 'pm_expression', 'pm_comment'):
+                    'pm_name', 'pm_expression', 'pm_comment',
+                    'pm_group_action', 'pm_group_rename'):
                 _update_parameter_editor_state(args.inputs, self._edit_baseline)
                 return
             if changed.id not in ('pm_group', 'pm_parameter'):
@@ -298,6 +384,26 @@ class ExecuteHandler(adsk.core.CommandEventHandler):
             params = design.userParameters
 
             selected_group = _selected_name(_find_input(inputs, 'pm_group')) or _UNCLASSIFIED
+            group_action = _selected_name(_find_input(inputs, 'pm_group_action'))
+            if group_action == _GROUP_ACTION_RENAME:
+                new_group_name = _find_input(inputs, 'pm_group_rename').value.strip()
+                _rename_group(
+                    design, selected_group, new_group_name, group_map, alias_map)
+                _save_group_map(design, group_map, alias_map)
+                _ui.messageBox(
+                    'Parameter Manager: group "{}" renamed to "{}".'
+                    .format(selected_group, new_group_name))
+                return
+            if group_action == _GROUP_ACTION_DELETE:
+                _delete_group(design, selected_group, group_map, alias_map)
+                _save_group_map(design, group_map, alias_map)
+                _ui.messageBox(
+                    'Parameter Manager: group "{}" deleted. Its parameters were moved to Unclassified.'
+                    .format(selected_group))
+                return
+            if group_action != _GROUP_ACTION_NONE:
+                raise ValueError('Select a valid group action.')
+
             new_group = _find_input(inputs, 'pm_new_group').value.strip()
             target_group = new_group if new_group else selected_group
 
