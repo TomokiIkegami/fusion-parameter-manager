@@ -23,9 +23,9 @@
 
 1. デザインを開きます。
 2. **ユーティリティ > アドイン** パネルに追加される `Parameter Manager` を起動します。
-3. 既存パラメータをドロップダウンから選び、名前・Expression・Comment・Assigned groupを編集します。
-4. 新しいパラメータを作る場合は、`New parameter group`、`Parameter suffix`、`Initial expression`、`Unit` を入力します。
-5. OKを押すと変更が適用されます。
+3. 既存パラメータを編集する場合は、ドロップダウンから選び、名前・Expression・Commentを編集します。グループを移動する場合は `Create / move to new group` に移動先を入力します。
+4. 新しいパラメータを作る場合は、グループを選択（または `Create / move to new group` に新しいグループ名を入力）し、`Parameter suffix`、`Initial expression`、`Unit` を入力します。名前は `グループ名_サフィックス` になります。
+5. OKを押すと変更が適用されます。`Parameter suffix` を入力した場合は新規追加のみを行い、編集欄で選択されている既存パラメータは変更しません。
 
 ### 命名例
 
