@@ -309,6 +309,3 @@ def stop(context):
     except:
         if _ui:
             _ui.messageBox('Failed to stop Parameter Manager:\n{}'.format(traceback.format_exc()))
-```[cite: 2]
-
-`ParameterManager.py` を上記に書き換えた後、Fusion の「スクリプトとアドイン」から停止→実行で反映されます[cite: 2, 3]。
