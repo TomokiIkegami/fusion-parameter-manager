@@ -50,4 +50,4 @@
 
 - Python
 - Autodesk Fusion API (`adsk.core`, `adsk.fusion`)
-- Version: 0.2.4
+- Version: 0.2.5

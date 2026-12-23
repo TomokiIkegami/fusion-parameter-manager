@@ -8,6 +8,7 @@ import traceback
 import json
 import re
 import threading
+import time
 
 _app = None
 _ui = None
@@ -504,14 +505,23 @@ class ExecuteHandler(adsk.core.CommandEventHandler):
 
 def _fire_reopen_event(app):
     global _reopen_after_execute, _next_selection, _reopen_timer
-    if not _reopen_after_execute:
-        _reopen_timer = None
-        return
-    if not app.fireCustomEvent(_REOPEN_EVENT_ID):
-        _reopen_after_execute = False
-        _next_selection = None
-        print('Parameter Manager could not schedule the dialog to reopen.')
+    last_error = 'Fusion did not accept the custom event.'
+    for _ in range(20):
+        if not _reopen_after_execute:
+            _reopen_timer = None
+            return
+        try:
+            if app.fireCustomEvent(_REOPEN_EVENT_ID):
+                _reopen_timer = None
+                return
+        except Exception:
+            last_error = traceback.format_exc()
+        time.sleep(0.1)
+
+    _reopen_after_execute = False
+    _next_selection = None
     _reopen_timer = None
+    print('Parameter Manager could not schedule the dialog to reopen: {}'.format(last_error))
 
 
 class CommandDestroyedHandler(adsk.core.CommandEventHandler):
