@@ -17,6 +17,7 @@ _WORKSPACE_ID = 'FusionSolidEnvironment'
 _PANEL_ID = 'SolidScriptsAddinsPanel'
 _ATTR_GROUP = 'ParameterManager'
 _ATTR_KEY = 'groupMap'
+_ATTR_ALIAS_KEY = 'parameterAliasMap'
 _UNCLASSIFIED = 'Unclassified'
 _NO_PARAM = '(No parameters in this group)'
 
@@ -37,12 +38,28 @@ def _get_group_map(design):
         return {}
 
 
-def _save_group_map(design, group_map):
+def _get_parameter_alias_map(design):
+    attr = design.attributes.itemByName(_ATTR_GROUP, _ATTR_ALIAS_KEY)
+    if not attr:
+        return {}
+    try:
+        data = json.loads(attr.value)
+        return data if isinstance(data, dict) else {}
+    except Exception:
+        return {}
+
+
+def _save_group_map(design, group_map, alias_map):
     old = design.attributes.itemByName(_ATTR_GROUP, _ATTR_KEY)
     if old:
         old.deleteMe()
     design.attributes.add(_ATTR_GROUP, _ATTR_KEY,
                           json.dumps(group_map, ensure_ascii=False))
+    old_aliases = design.attributes.itemByName(_ATTR_GROUP, _ATTR_ALIAS_KEY)
+    if old_aliases:
+        old_aliases.deleteMe()
+    design.attributes.add(_ATTR_GROUP, _ATTR_ALIAS_KEY,
+                          json.dumps(alias_map, ensure_ascii=False))
 
 
 def _all_user_parameters(design):
@@ -68,10 +85,15 @@ def _groups_for_design(design, group_map):
     return sorted(groups, key=lambda x: (x == _UNCLASSIFIED, x.lower()))
 
 
-def _parameters_in_group(design, group_map, group_name):
+def _parameter_display_name(param, alias_map):
+    return alias_map.get(param.name, param.name)
+
+
+def _parameters_in_group(design, group_map, group_name, alias_map=None):
+    alias_map = alias_map or {}
     params = [p for p in _all_user_parameters(design)
               if _group_for_parameter(p, group_map) == group_name]
-    params.sort(key=lambda p: p.name.lower())
+    params.sort(key=lambda p: _parameter_display_name(p, alias_map).lower())
     return params
 
 
@@ -79,14 +101,34 @@ def _find_input(inputs, input_id):
     return inputs.itemById(input_id)
 
 
-def _update_parameter_editor_state(inputs):
+def _edit_parameter_values(inputs):
+    return tuple(_find_input(inputs, input_id).value
+                 for input_id in ('pm_name', 'pm_expression', 'pm_comment'))
+
+
+def _new_parameter_input_active(inputs):
     new_group = _find_input(inputs, 'pm_new_group').value.strip()
-    add_name = _find_input(inputs, 'pm_add_suffix').value.strip()
-    enabled = not new_group and not add_name
+    add_values = tuple(_find_input(inputs, input_id).value.strip()
+                       for input_id in (
+                           'pm_add_suffix', 'pm_add_expression',
+                           'pm_add_unit', 'pm_add_comment'))
+    return bool(new_group) or add_values != ('', '0 mm', 'mm', '')
+
+
+def _update_parameter_editor_state(inputs, edit_baseline):
+    adding = _new_parameter_input_active(inputs)
+    editing = _edit_parameter_values(inputs) != edit_baseline
+
     for input_id in ('pm_edit_title', 'pm_parameter', 'pm_name', 'pm_expression', 'pm_comment'):
         command_input = _find_input(inputs, input_id)
         if command_input:
-            command_input.isEnabled = enabled
+            command_input.isEnabled = not adding
+    for input_id in (
+            'pm_add_title', 'pm_add_suffix', 'pm_add_expression',
+            'pm_add_unit', 'pm_add_comment'):
+        command_input = _find_input(inputs, input_id)
+        if command_input:
+            command_input.isEnabled = not editing
 
 
 def _selected_name(dropdown):
@@ -108,10 +150,11 @@ def _populate_dropdown(dropdown, values, selected='', fallback=''):
         dropdown.listItems.item(0).isSelected = True
 
 
-def _refresh_parameter_dropdown_for_group(inputs, design, group_map):
+def _refresh_parameter_dropdown_for_group(inputs, design, group_map, alias_map):
     group_name = _selected_name(_find_input(inputs, 'pm_group'))
     param_dd = _find_input(inputs, 'pm_parameter')
-    names = [p.name for p in _parameters_in_group(design, group_map, group_name)]
+    names = [_parameter_display_name(p, alias_map)
+             for p in _parameters_in_group(design, group_map, group_name, alias_map)]
     current = _selected_name(param_dd)
     _populate_dropdown(
         param_dd, names,
@@ -120,15 +163,27 @@ def _refresh_parameter_dropdown_for_group(inputs, design, group_map):
     )
 
 
-def _load_selected_parameter(inputs, design):
-    name = _selected_name(_find_input(inputs, 'pm_parameter'))
-    param = design.userParameters.itemByName(name) if (name and name != _NO_PARAM) else None
+def _selected_parameter(inputs, design, group_map, alias_map):
+    group_name = _selected_name(_find_input(inputs, 'pm_group'))
+    display_name = _selected_name(_find_input(inputs, 'pm_parameter'))
+    if not display_name or display_name == _NO_PARAM:
+        return None
+    return next(
+        (param for param in _parameters_in_group(
+            design, group_map, group_name, alias_map)
+         if _parameter_display_name(param, alias_map) == display_name),
+        None
+    )
+
+
+def _load_selected_parameter(inputs, design, group_map, alias_map):
+    param = _selected_parameter(inputs, design, group_map, alias_map)
     if not param:
         _find_input(inputs, 'pm_name').value = ''
         _find_input(inputs, 'pm_expression').value = ''
         _find_input(inputs, 'pm_comment').value = ''
         return
-    _find_input(inputs, 'pm_name').value = param.name
+    _find_input(inputs, 'pm_name').value = _parameter_display_name(param, alias_map)
     _find_input(inputs, 'pm_expression').value = param.expression
     _find_input(inputs, 'pm_comment').value = param.comment
 
@@ -147,12 +202,13 @@ class CommandCreatedHandler(adsk.core.CommandCreatedEventHandler):
                 return
 
             group_map = _get_group_map(design)
+            alias_map = _get_parameter_alias_map(design)
             cmd = args.command
             inputs = cmd.commandInputs
 
             inputs.addTextBoxCommandInput(
                 'pm_info', 'Parameter Manager',
-                '1. Select a group (or type a new group name).\n2. Edit an existing parameter, or add a new one. Entering a new group or parameter name disables editing.',
+                '1. Select a group (or type a new group name).\n2. Edit an existing parameter, or add a new one. The other section is disabled while editing or adding.',
                 2, True)
 
             # Step 1: Select or create group
@@ -181,18 +237,18 @@ class CommandCreatedHandler(adsk.core.CommandCreatedEventHandler):
             # Step 3: Add new parameter to selected/new group
             inputs.addTextBoxCommandInput(
                 'pm_add_title', '3. Add new parameter',
-                'Enter a parameter name (e.g. xLength). It will be assigned to the selected group without adding the group name to its name.',
+                'Enter a display name (e.g. zPosition). Fusion stores it as <group>_<name>; Parameter Manager shows the display name. This section is disabled while editing an existing parameter.',
                 2, True)
             inputs.addStringValueInput('pm_add_suffix', 'Parameter name', '')
             inputs.addStringValueInput('pm_add_expression', 'Initial expression', '0 mm')
             inputs.addStringValueInput('pm_add_unit', 'Unit', 'mm')
             inputs.addStringValueInput('pm_add_comment', 'Comment', '')
 
-            _refresh_parameter_dropdown_for_group(inputs, design, group_map)
-            _load_selected_parameter(inputs, design)
-            _update_parameter_editor_state(inputs)
+            _refresh_parameter_dropdown_for_group(inputs, design, group_map, alias_map)
+            _load_selected_parameter(inputs, design, group_map, alias_map)
 
             on_input = InputChangedHandler()
+            on_input.reset_edit_baseline(inputs)
             _add_handlers(cmd.inputChanged, on_input)
             on_execute = ExecuteHandler()
             _add_handlers(cmd.execute, on_execute)
@@ -201,21 +257,31 @@ class CommandCreatedHandler(adsk.core.CommandCreatedEventHandler):
 
 
 class InputChangedHandler(adsk.core.InputChangedEventHandler):
+    def reset_edit_baseline(self, inputs):
+        self._edit_baseline = _edit_parameter_values(inputs)
+        _update_parameter_editor_state(inputs, self._edit_baseline)
+
     def notify(self, args):
         try:
             changed = args.input
-            if changed.id in ('pm_new_group', 'pm_add_suffix'):
-                _update_parameter_editor_state(args.inputs)
+            if changed.id in (
+                    'pm_new_group', 'pm_add_suffix', 'pm_add_expression',
+                    'pm_add_unit', 'pm_add_comment',
+                    'pm_name', 'pm_expression', 'pm_comment'):
+                _update_parameter_editor_state(args.inputs, self._edit_baseline)
                 return
             if changed.id not in ('pm_group', 'pm_parameter'):
                 return
             design = _active_design()
             if not design:
                 return
+            group_map = _get_group_map(design)
+            alias_map = _get_parameter_alias_map(design)
             if changed.id == 'pm_group':
-                group_map = _get_group_map(design)
-                _refresh_parameter_dropdown_for_group(args.inputs, design, group_map)
-            _load_selected_parameter(args.inputs, design)
+                _refresh_parameter_dropdown_for_group(
+                    args.inputs, design, group_map, alias_map)
+            _load_selected_parameter(args.inputs, design, group_map, alias_map)
+            self.reset_edit_baseline(args.inputs)
         except:
             _ui.messageBox('Could not load parameter details:\n{}'.format(traceback.format_exc()))
 
@@ -228,6 +294,7 @@ class ExecuteHandler(adsk.core.CommandEventHandler):
                 return
             inputs = args.command.commandInputs
             group_map = _get_group_map(design)
+            alias_map = _get_parameter_alias_map(design)
             params = design.userParameters
 
             selected_group = _selected_name(_find_input(inputs, 'pm_group')) or _UNCLASSIFIED
@@ -235,25 +302,43 @@ class ExecuteHandler(adsk.core.CommandEventHandler):
             target_group = new_group if new_group else selected_group
 
             add_name = _find_input(inputs, 'pm_add_suffix').value.strip()
+            adding = _new_parameter_input_active(inputs)
+            if adding and not add_name:
+                raise ValueError('Enter a parameter name to add a new parameter.')
 
             # Adding a parameter and editing an existing one are separate actions.
-            selected_name = _selected_name(_find_input(inputs, 'pm_parameter'))
-            param = params.itemByName(selected_name) if (selected_name and selected_name != _NO_PARAM) else None
-            if param and not add_name and not new_group:
+            param = _selected_parameter(inputs, design, group_map, alias_map)
+            if param and not adding:
                 requested_name = _find_input(inputs, 'pm_name').value.strip()
                 expression = _find_input(inputs, 'pm_expression').value.strip()
                 comment = _find_input(inputs, 'pm_comment').value
 
                 if requested_name and expression:
-                    if requested_name != param.name:
-                        if params.itemByName(requested_name):
-                            raise ValueError('A parameter named "{}" already exists.'.format(requested_name))
-                        param.name = requested_name
+                    old_name = param.name
+                    has_alias = old_name in alias_map
+                    new_name = ('{}_{}'.format(target_group, requested_name)
+                                if has_alias else requested_name)
+
+                    for existing in _parameters_in_group(
+                            design, group_map, target_group, alias_map):
+                        if (existing.name != old_name
+                                and _parameter_display_name(existing, alias_map) == requested_name):
+                            raise ValueError(
+                                'A parameter named "{}" already exists in group "{}".'
+                                .format(requested_name, target_group))
+
+                    if new_name != old_name and params.itemByName(new_name):
+                        raise ValueError('A Fusion parameter named "{}" already exists.'.format(new_name))
+                    if new_name != old_name:
+                        param.name = new_name
 
                     param.expression = expression
                     param.comment = comment
-                    group_map.pop(selected_name, None)
-                    group_map[requested_name] = target_group
+                    group_map.pop(old_name, None)
+                    alias_map.pop(old_name, None)
+                    group_map[new_name] = target_group
+                    if has_alias:
+                        alias_map[new_name] = requested_name
 
             # Add a new parameter when its name is filled.
             if add_name:
@@ -261,20 +346,30 @@ class ExecuteHandler(adsk.core.CommandEventHandler):
                     raise ValueError('Group names must start with a letter or underscore and contain only letters, numbers, and underscores.')
                 if not re.match(r'^[A-Za-z_][A-Za-z0-9_]*$', add_name):
                     raise ValueError('Parameter names must start with a letter or underscore and contain only letters, numbers, and underscores.')
-                if params.itemByName(add_name):
-                    raise ValueError('A parameter named "{}" already exists.'.format(add_name))
+                if any(_parameter_display_name(param, alias_map) == add_name
+                       for param in _parameters_in_group(
+                           design, group_map, target_group, alias_map)):
+                    raise ValueError(
+                        'A parameter named "{}" already exists in group "{}".'
+                        .format(add_name, target_group))
+                fusion_name = '{}_{}'.format(target_group, add_name)
+                if params.itemByName(fusion_name):
+                    raise ValueError(
+                        'A Fusion parameter named "{}" already exists. Choose a different name or group.'
+                        .format(fusion_name))
                 expr = _find_input(inputs, 'pm_add_expression').value.strip()
                 unit = _find_input(inputs, 'pm_add_unit').value.strip()
                 comment = _find_input(inputs, 'pm_add_comment').value
                 if not expr:
                     raise ValueError('Initial expression cannot be empty.')
                 value = adsk.core.ValueInput.createByString(expr)
-                new_param = params.add(add_name, value, unit, comment)
+                new_param = params.add(fusion_name, value, unit, comment)
                 if not new_param:
-                    raise RuntimeError('Fusion could not create the parameter "{}". Check the expression and unit.'.format(add_name))
-                group_map[add_name] = target_group
+                    raise RuntimeError('Fusion could not create the parameter "{}". Check the expression and unit.'.format(fusion_name))
+                group_map[fusion_name] = target_group
+                alias_map[fusion_name] = add_name
 
-            _save_group_map(design, group_map)
+            _save_group_map(design, group_map, alias_map)
             _ui.messageBox('Parameter Manager: changes applied.')
         except:
             _ui.messageBox('Parameter Manager could not apply the changes:\n{}'.format(traceback.format_exc()))
