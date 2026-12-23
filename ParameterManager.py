@@ -79,7 +79,10 @@ def _find_input(inputs, input_id):
     return inputs.itemById(input_id)
 
 
-def _set_parameter_editor_enabled(inputs, enabled):
+def _update_parameter_editor_state(inputs):
+    new_group = _find_input(inputs, 'pm_new_group').value.strip()
+    add_name = _find_input(inputs, 'pm_add_suffix').value.strip()
+    enabled = not new_group and not add_name
     for input_id in ('pm_edit_title', 'pm_parameter', 'pm_name', 'pm_expression', 'pm_comment'):
         command_input = _find_input(inputs, input_id)
         if command_input:
@@ -149,7 +152,7 @@ class CommandCreatedHandler(adsk.core.CommandCreatedEventHandler):
 
             inputs.addTextBoxCommandInput(
                 'pm_info', 'Parameter Manager',
-                '1. Select a group (or type a new group name).\n2. Edit an existing parameter, or add a new one. Filling the new parameter name adds only a new parameter.',
+                '1. Select a group (or type a new group name).\n2. Edit an existing parameter, or add a new one. Entering a new group or parameter name disables editing.',
                 2, True)
 
             # Step 1: Select or create group
@@ -187,8 +190,7 @@ class CommandCreatedHandler(adsk.core.CommandCreatedEventHandler):
 
             _refresh_parameter_dropdown_for_group(inputs, design, group_map)
             _load_selected_parameter(inputs, design)
-            _set_parameter_editor_enabled(
-                inputs, not _find_input(inputs, 'pm_new_group').value.strip())
+            _update_parameter_editor_state(inputs)
 
             on_input = InputChangedHandler()
             _add_handlers(cmd.inputChanged, on_input)
@@ -202,8 +204,8 @@ class InputChangedHandler(adsk.core.InputChangedEventHandler):
     def notify(self, args):
         try:
             changed = args.input
-            if changed.id == 'pm_new_group':
-                _set_parameter_editor_enabled(args.inputs, not changed.value.strip())
+            if changed.id in ('pm_new_group', 'pm_add_suffix'):
+                _update_parameter_editor_state(args.inputs)
                 return
             if changed.id not in ('pm_group', 'pm_parameter'):
                 return
