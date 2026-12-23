@@ -278,11 +278,12 @@ class CommandCreatedHandler(adsk.core.CommandCreatedEventHandler):
             group_map = _get_group_map(design)
             alias_map = _get_parameter_alias_map(design)
             cmd = args.command
+            cmd.isOKButtonVisible = False
             inputs = cmd.commandInputs
 
             inputs.addTextBoxCommandInput(
                 'pm_info', 'Parameter Manager',
-                '1. Select a group (or type a new group name).\n2. Edit an existing parameter, or add a new one. The other section is disabled while editing or adding.',
+                '1. Select a group (or type a new group name).\n2. Edit an existing parameter, or add a new one. The other section is disabled while editing or adding. Check Apply changes to apply without closing this dialog.',
                 2, True)
 
             # Step 1: Select or create group
@@ -330,19 +331,25 @@ class CommandCreatedHandler(adsk.core.CommandCreatedEventHandler):
             group_action.listItems.add(_GROUP_ACTION_DELETE, False, '')
             inputs.addStringValueInput('pm_group_rename', 'New group name', '')
 
+            inputs.addBoolValueInput('pm_apply', 'Apply changes', True, '', False)
+
             _refresh_parameter_dropdown_for_group(inputs, design, group_map, alias_map)
             _load_selected_parameter(inputs, design, group_map, alias_map)
 
             on_input = InputChangedHandler()
             on_input.reset_edit_baseline(inputs)
-            _add_handlers(cmd.inputChanged, on_input)
             on_execute = ExecuteHandler()
-            _add_handlers(cmd.execute, on_execute)
+            on_execute.set_input_handler(on_input)
+            on_input.set_execute_handler(on_execute)
+            _add_handlers(cmd.inputChanged, on_input)
         except:
             _ui.messageBox('Parameter Manager error:\n{}'.format(traceback.format_exc()))
 
 
 class InputChangedHandler(adsk.core.InputChangedEventHandler):
+    def set_execute_handler(self, handler):
+        self._execute_handler = handler
+
     def reset_edit_baseline(self, inputs):
         self._edit_baseline = _edit_parameter_values(inputs)
         _update_parameter_editor_state(inputs, self._edit_baseline)
@@ -350,6 +357,11 @@ class InputChangedHandler(adsk.core.InputChangedEventHandler):
     def notify(self, args):
         try:
             changed = args.input
+            if changed.id == 'pm_apply':
+                if changed.value:
+                    self._execute_handler.apply(args.inputs)
+                    changed.value = False
+                return
             if changed.id in (
                     'pm_new_group', 'pm_add_suffix', 'pm_add_expression',
                     'pm_add_unit', 'pm_add_comment',
@@ -373,13 +385,39 @@ class InputChangedHandler(adsk.core.InputChangedEventHandler):
             _ui.messageBox('Could not load parameter details:\n{}'.format(traceback.format_exc()))
 
 
-class ExecuteHandler(adsk.core.CommandEventHandler):
-    def notify(self, args):
+class ExecuteHandler:
+    def set_input_handler(self, handler):
+        self._input_handler = handler
+
+    def _reset_after_success(
+            self, inputs, design, group_map, alias_map,
+            selected_group, selected_parameter=None):
+        _find_input(inputs, 'pm_new_group').value = ''
+        _find_input(inputs, 'pm_group_rename').value = ''
+        _find_input(inputs, 'pm_add_suffix').value = ''
+        _find_input(inputs, 'pm_add_expression').value = '0 mm'
+        _find_input(inputs, 'pm_add_unit').value = 'mm'
+        _find_input(inputs, 'pm_add_comment').value = ''
+        _populate_dropdown(
+            _find_input(inputs, 'pm_group_action'),
+            [_GROUP_ACTION_NONE, _GROUP_ACTION_RENAME, _GROUP_ACTION_DELETE],
+            _GROUP_ACTION_NONE)
+
+        groups = _groups_for_design(design, group_map)
+        if selected_group not in groups:
+            selected_group = groups[0]
+        _populate_dropdown(
+            _find_input(inputs, 'pm_group'), groups, selected_group)
+        _refresh_parameter_dropdown_for_group(
+            inputs, design, group_map, alias_map, selected_parameter)
+        _load_selected_parameter(inputs, design, group_map, alias_map)
+        self._input_handler.reset_edit_baseline(inputs)
+
+    def apply(self, inputs):
         try:
             design = _active_design()
             if not design:
                 return
-            inputs = args.command.commandInputs
             group_map = _get_group_map(design)
             alias_map = _get_parameter_alias_map(design)
             params = design.userParameters
@@ -391,16 +429,15 @@ class ExecuteHandler(adsk.core.CommandEventHandler):
                 _rename_group(
                     design, selected_group, new_group_name, group_map, alias_map)
                 _save_group_map(design, group_map, alias_map)
-                _ui.messageBox(
-                    'Parameter Manager: group "{}" renamed to "{}".'
-                    .format(selected_group, new_group_name))
+                self._reset_after_success(
+                    inputs, design, group_map, alias_map, new_group_name,
+                    _selected_name(_find_input(inputs, 'pm_parameter')))
                 return
             if group_action == _GROUP_ACTION_DELETE:
                 _delete_group(design, selected_group, group_map, alias_map)
                 _save_group_map(design, group_map, alias_map)
-                _ui.messageBox(
-                    'Parameter Manager: group "{}" deleted. Its parameters were moved to Unclassified.'
-                    .format(selected_group))
+                self._reset_after_success(
+                    inputs, design, group_map, alias_map, _UNCLASSIFIED)
                 return
             if group_action != _GROUP_ACTION_NONE:
                 raise ValueError('Select a valid group action.')
@@ -413,6 +450,8 @@ class ExecuteHandler(adsk.core.CommandEventHandler):
             if adding and not add_name:
                 raise ValueError('Enter a parameter name to add a new parameter.')
 
+            selected_parameter = _selected_name(
+                _find_input(inputs, 'pm_parameter'))
             # Adding a parameter and editing an existing one are separate actions.
             param = _selected_parameter(inputs, design, group_map, alias_map)
             if param and not adding:
@@ -446,6 +485,7 @@ class ExecuteHandler(adsk.core.CommandEventHandler):
                     group_map[new_name] = target_group
                     if has_alias:
                         alias_map[new_name] = requested_name
+                    selected_parameter = _parameter_display_name(param, alias_map)
 
 
             # Add a new parameter when its name is filled.
@@ -476,9 +516,13 @@ class ExecuteHandler(adsk.core.CommandEventHandler):
                     raise RuntimeError('Fusion could not create the parameter "{}". Check the expression and unit.'.format(fusion_name))
                 group_map[fusion_name] = target_group
                 alias_map[fusion_name] = add_name
+                selected_parameter = add_name
+                selected_group = target_group
 
             _save_group_map(design, group_map, alias_map)
-            _ui.messageBox('Parameter Manager: changes applied.')
+            self._reset_after_success(
+                inputs, design, group_map, alias_map,
+                selected_group, selected_parameter)
         except:
             _ui.messageBox('Parameter Manager could not apply the changes:\n{}'.format(traceback.format_exc()))
 
