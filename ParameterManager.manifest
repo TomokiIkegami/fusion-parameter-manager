@@ -5,7 +5,7 @@
   "description": {
     "": "Manage Fusion 360 user parameters in custom groups."
   },
-  "version": "0.1.1",
+  "version": "0.1.2",
   "runOnStartup": false,
   "supportedOS": "windows|mac"
 }
