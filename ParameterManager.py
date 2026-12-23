@@ -129,7 +129,7 @@ class CommandCreatedHandler(adsk.core.CommandCreatedEventHandler):
             info = inputs.addTextBoxCommandInput(
                 'pm_info', 'Existing user parameters',
                 'Select a parameter below to edit it. Groups are inferred from the text before the first underscore; manual assignments are saved in this design.',
-                True, 3, True)
+                3, True)
 
             params = _all_user_parameters(design)
             names = sorted([p.name for p in params], key=str.lower)
@@ -153,7 +153,7 @@ class CommandCreatedHandler(adsk.core.CommandCreatedEventHandler):
             inputs.addTextBoxCommandInput(
                 'pm_add_title', 'Add a new parameter',
                 'Enter a parameter suffix (for example xLength). The final name will be group_suffix.',
-                True, 2, True)
+                2, True)
             inputs.addStringValueInput('pm_add_group', 'New parameter group', '')
             inputs.addStringValueInput('pm_add_suffix', 'Parameter suffix', '')
             inputs.addStringValueInput('pm_add_expression', 'Initial expression', '0 mm')
