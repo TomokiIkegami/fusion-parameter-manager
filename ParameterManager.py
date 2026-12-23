@@ -79,6 +79,13 @@ def _find_input(inputs, input_id):
     return inputs.itemById(input_id)
 
 
+def _set_parameter_editor_enabled(inputs, enabled):
+    for input_id in ('pm_edit_title', 'pm_parameter', 'pm_name', 'pm_expression', 'pm_comment'):
+        command_input = _find_input(inputs, input_id)
+        if command_input:
+            command_input.isEnabled = enabled
+
+
 def _selected_name(dropdown):
     if not dropdown or not dropdown.selectedItem:
         return ''
@@ -152,12 +159,12 @@ class CommandCreatedHandler(adsk.core.CommandCreatedEventHandler):
                 adsk.core.DropDownStyles.TextListDropDownStyle)
             _populate_dropdown(group_dd, groups, groups[0])
 
-            inputs.addStringValueInput('pm_new_group', 'Create / move to new group (optional)', '')
+            inputs.addStringValueInput('pm_new_group', 'New group name (for new parameter)', '')
 
             # Step 2: Edit existing parameter in selected group
             inputs.addTextBoxCommandInput(
                 'pm_edit_title', '2. Edit parameter',
-                'Select a parameter in the chosen group to edit its name, expression, comment, or move it to a new group.',
+                'Select a parameter in the chosen group to edit its name, expression, or comment.',
                 2, True)
 
             param_dd = inputs.addDropDownCommandInput(
@@ -180,6 +187,8 @@ class CommandCreatedHandler(adsk.core.CommandCreatedEventHandler):
 
             _refresh_parameter_dropdown_for_group(inputs, design, group_map)
             _load_selected_parameter(inputs, design)
+            _set_parameter_editor_enabled(
+                inputs, not _find_input(inputs, 'pm_new_group').value.strip())
 
             on_input = InputChangedHandler()
             _add_handlers(cmd.inputChanged, on_input)
@@ -193,6 +202,9 @@ class InputChangedHandler(adsk.core.InputChangedEventHandler):
     def notify(self, args):
         try:
             changed = args.input
+            if changed.id == 'pm_new_group':
+                _set_parameter_editor_enabled(args.inputs, not changed.value.strip())
+                return
             if changed.id not in ('pm_group', 'pm_parameter'):
                 return
             design = _active_design()
@@ -225,7 +237,7 @@ class ExecuteHandler(adsk.core.CommandEventHandler):
             # Adding a parameter and editing an existing one are separate actions.
             selected_name = _selected_name(_find_input(inputs, 'pm_parameter'))
             param = params.itemByName(selected_name) if (selected_name and selected_name != _NO_PARAM) else None
-            if param and not add_name:
+            if param and not add_name and not new_group:
                 requested_name = _find_input(inputs, 'pm_name').value.strip()
                 expression = _find_input(inputs, 'pm_expression').value.strip()
                 comment = _find_input(inputs, 'pm_comment').value
