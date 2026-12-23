@@ -142,7 +142,7 @@ class CommandCreatedHandler(adsk.core.CommandCreatedEventHandler):
 
             inputs.addTextBoxCommandInput(
                 'pm_info', 'Parameter Manager',
-                '1. Select a group (or type a new group name).\n2. Edit an existing parameter, or add a new one. Filling the suffix adds only a new parameter.',
+                '1. Select a group (or type a new group name).\n2. Edit an existing parameter, or add a new one. Filling the new parameter name adds only a new parameter.',
                 2, True)
 
             # Step 1: Select or create group
@@ -171,9 +171,9 @@ class CommandCreatedHandler(adsk.core.CommandCreatedEventHandler):
             # Step 3: Add new parameter to selected/new group
             inputs.addTextBoxCommandInput(
                 'pm_add_title', '3. Add new parameter',
-                'Enter a suffix (e.g. xLength). The final name will be <group>_<suffix>. This will not modify the selected parameter above.',
+                'Enter a parameter name (e.g. xLength). It will be assigned to the selected group without adding the group name to its name.',
                 2, True)
-            inputs.addStringValueInput('pm_add_suffix', 'Parameter suffix', '')
+            inputs.addStringValueInput('pm_add_suffix', 'Parameter name', '')
             inputs.addStringValueInput('pm_add_expression', 'Initial expression', '0 mm')
             inputs.addStringValueInput('pm_add_unit', 'Unit', 'mm')
             inputs.addStringValueInput('pm_add_comment', 'Comment', '')
@@ -220,12 +220,12 @@ class ExecuteHandler(adsk.core.CommandEventHandler):
             new_group = _find_input(inputs, 'pm_new_group').value.strip()
             target_group = new_group if new_group else selected_group
 
-            add_suffix = _find_input(inputs, 'pm_add_suffix').value.strip()
+            add_name = _find_input(inputs, 'pm_add_suffix').value.strip()
 
             # Adding a parameter and editing an existing one are separate actions.
             selected_name = _selected_name(_find_input(inputs, 'pm_parameter'))
             param = params.itemByName(selected_name) if (selected_name and selected_name != _NO_PARAM) else None
-            if param and not add_suffix:
+            if param and not add_name:
                 requested_name = _find_input(inputs, 'pm_name').value.strip()
                 expression = _find_input(inputs, 'pm_expression').value.strip()
                 comment = _find_input(inputs, 'pm_comment').value
@@ -241,25 +241,24 @@ class ExecuteHandler(adsk.core.CommandEventHandler):
                     group_map.pop(selected_name, None)
                     group_map[requested_name] = target_group
 
-            # Add a new parameter when the suffix field is filled.
-            if add_suffix:
+            # Add a new parameter when its name is filled.
+            if add_name:
                 if not re.match(r'^[A-Za-z_][A-Za-z0-9_]*$', target_group):
                     raise ValueError('Group names must start with a letter or underscore and contain only letters, numbers, and underscores.')
-                if not re.match(r'^[A-Za-z_][A-Za-z0-9_]*$', add_suffix):
-                    raise ValueError('Parameter suffixes must start with a letter or underscore and contain only letters, numbers, and underscores.')
-                full_name = target_group + '_' + add_suffix
-                if params.itemByName(full_name):
-                    raise ValueError('A parameter named "{}" already exists.'.format(full_name))
+                if not re.match(r'^[A-Za-z_][A-Za-z0-9_]*$', add_name):
+                    raise ValueError('Parameter names must start with a letter or underscore and contain only letters, numbers, and underscores.')
+                if params.itemByName(add_name):
+                    raise ValueError('A parameter named "{}" already exists.'.format(add_name))
                 expr = _find_input(inputs, 'pm_add_expression').value.strip()
                 unit = _find_input(inputs, 'pm_add_unit').value.strip()
                 comment = _find_input(inputs, 'pm_add_comment').value
                 if not expr:
                     raise ValueError('Initial expression cannot be empty.')
                 value = adsk.core.ValueInput.createByString(expr)
-                new_param = params.add(full_name, value, unit, comment)
+                new_param = params.add(add_name, value, unit, comment)
                 if not new_param:
-                    raise RuntimeError('Fusion could not create the parameter "{}". Check the expression and unit.'.format(full_name))
-                group_map[full_name] = target_group
+                    raise RuntimeError('Fusion could not create the parameter "{}". Check the expression and unit.'.format(add_name))
+                group_map[add_name] = target_group
 
             _save_group_map(design, group_map)
             _ui.messageBox('Parameter Manager: changes applied.')
