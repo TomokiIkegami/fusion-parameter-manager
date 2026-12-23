@@ -26,7 +26,7 @@
 2. **ユーティリティ > アドイン** パネルに追加される `Parameter Manager` を起動します。
 3. 既存パラメータを編集する場合は、グループを選択してからパラメータを選び、名前・Expression・Commentを編集します。項目2の値を変更すると、編集中は項目3が無効になります。値を元に戻すと項目3を再び使えます。
 4. 新しいパラメータを作る場合は、グループを選択（または `New group name (for new parameter)` に新しいグループ名を入力）し、`Parameter name`、`Initial expression`、`Unit` を入力します。同じ表示名を別グループで使えます。新規パラメータ欄に入力すると項目2は無効になります。
-5. `Apply changes` にチェックを入れると変更が適用され、入力がリセットされます。ダイアログは開いたままです。閉じるときはFusion標準の `CLOSE` を押してください。Parameter Manager上の表示名が `zPosition` の場合、Fusion上では `lowerArmRear_zPosition` のようにグループ名を付けた実名で保存されます。Fusion上の実名や式から参照する場合はこのグループ付きの名前を使います。表示名は同じグループ内で一意である必要があります。
+5. OKを押すと変更が適用され、ダイアログは自動で開き直します（短時間だけ閉じてから再表示されます）。同じグループと選択パラメータを引き継ぎます。閉じるときはFusion標準のキャンセルを押してください。Parameter Manager上の表示名が `zPosition` の場合、Fusion上では `lowerArmRear_zPosition` のようにグループ名を付けた実名で保存されます。Fusion上の実名や式から参照する場合はこのグループ付きの名前を使います。表示名は同じグループ内で一意である必要があります。
 6. グループ名を変更・削除する場合は、項目1で対象グループを選び、項目4の `Group action` を指定します。改名時は `New group name` に新しい名前を入力します。削除してもパラメータは消えず、`Unclassified` に移動します。
 
 ### 命名例
@@ -50,4 +50,4 @@
 
 - Python
 - Autodesk Fusion API (`adsk.core`, `adsk.fusion`)
-- Version: 0.2.2
+- Version: 0.2.3

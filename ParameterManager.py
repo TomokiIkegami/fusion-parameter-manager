@@ -13,6 +13,7 @@ _ui = None
 _handlers = []
 _CMD_ID = 'ParameterManager_Open'
 _CMD_NAME = 'Parameter Manager'
+_REOPEN_EVENT_ID = 'ParameterManager_Reopen'
 _WORKSPACE_ID = 'FusionSolidEnvironment'
 _PANEL_ID = 'SolidScriptsAddinsPanel'
 _ATTR_GROUP = 'ParameterManager'
@@ -23,6 +24,8 @@ _NO_PARAM = '(No parameters in this group)'
 _GROUP_ACTION_NONE = 'No group action'
 _GROUP_ACTION_RENAME = 'Rename selected group'
 _GROUP_ACTION_DELETE = 'Delete selected group'
+_reopen_after_execute = False
+_next_selection = None
 
 
 def _active_design():
@@ -269,6 +272,7 @@ def _add_handlers(event, handler):
 
 class CommandCreatedHandler(adsk.core.CommandCreatedEventHandler):
     def notify(self, args):
+        global _next_selection
         try:
             design = _active_design()
             if not design:
@@ -278,20 +282,23 @@ class CommandCreatedHandler(adsk.core.CommandCreatedEventHandler):
             group_map = _get_group_map(design)
             alias_map = _get_parameter_alias_map(design)
             cmd = args.command
-            cmd.isOKButtonVisible = False
+            cmd.isExecutedWhenPreEmpted = False
             inputs = cmd.commandInputs
 
             inputs.addTextBoxCommandInput(
                 'pm_info', 'Parameter Manager',
-                '1. Select a group (or type a new group name).\n2. Edit an existing parameter, or add a new one. The other section is disabled while editing or adding. Check Apply changes to apply without closing this dialog.',
+                '1. Select a group (or type a new group name).\n2. Edit an existing parameter, or add a new one. The other section is disabled while editing or adding. After applying, the dialog reopens automatically.',
                 2, True)
 
             # Step 1: Select or create group
             groups = _groups_for_design(design, group_map)
+            preferred_group, preferred_parameter = _next_selection or ('', '')
             group_dd = inputs.addDropDownCommandInput(
                 'pm_group', '1. Group',
                 adsk.core.DropDownStyles.TextListDropDownStyle)
-            _populate_dropdown(group_dd, groups, groups[0])
+            _populate_dropdown(
+                group_dd, groups,
+                preferred_group if preferred_group in groups else groups[0])
 
             inputs.addStringValueInput('pm_new_group', 'New group name (for new parameter)', '')
 
@@ -331,25 +338,23 @@ class CommandCreatedHandler(adsk.core.CommandCreatedEventHandler):
             group_action.listItems.add(_GROUP_ACTION_DELETE, False, '')
             inputs.addStringValueInput('pm_group_rename', 'New group name', '')
 
-            inputs.addBoolValueInput('pm_apply', 'Apply changes', True, '', False)
-
-            _refresh_parameter_dropdown_for_group(inputs, design, group_map, alias_map)
+            _refresh_parameter_dropdown_for_group(
+                inputs, design, group_map, alias_map, preferred_parameter)
             _load_selected_parameter(inputs, design, group_map, alias_map)
+            _next_selection = None
 
             on_input = InputChangedHandler()
             on_input.reset_edit_baseline(inputs)
             on_execute = ExecuteHandler()
-            on_execute.set_input_handler(on_input)
-            on_input.set_execute_handler(on_execute)
+            on_destroy = CommandDestroyedHandler()
             _add_handlers(cmd.inputChanged, on_input)
+            _add_handlers(cmd.execute, on_execute)
+            _add_handlers(cmd.destroy, on_destroy)
         except:
             _ui.messageBox('Parameter Manager error:\n{}'.format(traceback.format_exc()))
 
 
 class InputChangedHandler(adsk.core.InputChangedEventHandler):
-    def set_execute_handler(self, handler):
-        self._execute_handler = handler
-
     def reset_edit_baseline(self, inputs):
         self._edit_baseline = _edit_parameter_values(inputs)
         _update_parameter_editor_state(inputs, self._edit_baseline)
@@ -357,11 +362,6 @@ class InputChangedHandler(adsk.core.InputChangedEventHandler):
     def notify(self, args):
         try:
             changed = args.input
-            if changed.id == 'pm_apply':
-                if changed.value:
-                    self._execute_handler.apply(args.inputs)
-                    changed.value = False
-                return
             if changed.id in (
                     'pm_new_group', 'pm_add_suffix', 'pm_add_expression',
                     'pm_add_unit', 'pm_add_comment',
@@ -385,59 +385,35 @@ class InputChangedHandler(adsk.core.InputChangedEventHandler):
             _ui.messageBox('Could not load parameter details:\n{}'.format(traceback.format_exc()))
 
 
-class ExecuteHandler:
-    def set_input_handler(self, handler):
-        self._input_handler = handler
-
-    def _reset_after_success(
-            self, inputs, design, group_map, alias_map,
-            selected_group, selected_parameter=None):
-        _find_input(inputs, 'pm_new_group').value = ''
-        _find_input(inputs, 'pm_group_rename').value = ''
-        _find_input(inputs, 'pm_add_suffix').value = ''
-        _find_input(inputs, 'pm_add_expression').value = '0 mm'
-        _find_input(inputs, 'pm_add_unit').value = 'mm'
-        _find_input(inputs, 'pm_add_comment').value = ''
-        _populate_dropdown(
-            _find_input(inputs, 'pm_group_action'),
-            [_GROUP_ACTION_NONE, _GROUP_ACTION_RENAME, _GROUP_ACTION_DELETE],
-            _GROUP_ACTION_NONE)
-
-        groups = _groups_for_design(design, group_map)
-        if selected_group not in groups:
-            selected_group = groups[0]
-        _populate_dropdown(
-            _find_input(inputs, 'pm_group'), groups, selected_group)
-        _refresh_parameter_dropdown_for_group(
-            inputs, design, group_map, alias_map, selected_parameter)
-        _load_selected_parameter(inputs, design, group_map, alias_map)
-        self._input_handler.reset_edit_baseline(inputs)
-
-    def apply(self, inputs):
+class ExecuteHandler(adsk.core.CommandEventHandler):
+    def notify(self, args):
+        global _reopen_after_execute, _next_selection
         try:
             design = _active_design()
             if not design:
                 return
+            inputs = args.command.commandInputs
             group_map = _get_group_map(design)
             alias_map = _get_parameter_alias_map(design)
             params = design.userParameters
 
             selected_group = _selected_name(_find_input(inputs, 'pm_group')) or _UNCLASSIFIED
+            selected_parameter = _selected_name(_find_input(inputs, 'pm_parameter'))
             group_action = _selected_name(_find_input(inputs, 'pm_group_action'))
             if group_action == _GROUP_ACTION_RENAME:
                 new_group_name = _find_input(inputs, 'pm_group_rename').value.strip()
                 _rename_group(
                     design, selected_group, new_group_name, group_map, alias_map)
                 _save_group_map(design, group_map, alias_map)
-                self._reset_after_success(
-                    inputs, design, group_map, alias_map, new_group_name,
-                    _selected_name(_find_input(inputs, 'pm_parameter')))
+                _next_selection = (
+                    new_group_name, selected_parameter)
+                _reopen_after_execute = True
                 return
             if group_action == _GROUP_ACTION_DELETE:
                 _delete_group(design, selected_group, group_map, alias_map)
                 _save_group_map(design, group_map, alias_map)
-                self._reset_after_success(
-                    inputs, design, group_map, alias_map, _UNCLASSIFIED)
+                _next_selection = (_UNCLASSIFIED, '')
+                _reopen_after_execute = True
                 return
             if group_action != _GROUP_ACTION_NONE:
                 raise ValueError('Select a valid group action.')
@@ -450,8 +426,6 @@ class ExecuteHandler:
             if adding and not add_name:
                 raise ValueError('Enter a parameter name to add a new parameter.')
 
-            selected_parameter = _selected_name(
-                _find_input(inputs, 'pm_parameter'))
             # Adding a parameter and editing an existing one are separate actions.
             param = _selected_parameter(inputs, design, group_map, alias_map)
             if param and not adding:
@@ -520,18 +494,53 @@ class ExecuteHandler:
                 selected_group = target_group
 
             _save_group_map(design, group_map, alias_map)
-            self._reset_after_success(
-                inputs, design, group_map, alias_map,
-                selected_group, selected_parameter)
+            _next_selection = (selected_group, selected_parameter)
+            _reopen_after_execute = True
         except:
             _ui.messageBox('Parameter Manager could not apply the changes:\n{}'.format(traceback.format_exc()))
 
 
+class CommandDestroyedHandler(adsk.core.CommandEventHandler):
+    def notify(self, _args):
+        global _reopen_after_execute, _next_selection
+        if not _reopen_after_execute:
+            return
+        if not _app.fireCustomEvent(_REOPEN_EVENT_ID):
+            _reopen_after_execute = False
+            _next_selection = None
+            _ui.messageBox('Parameter Manager could not schedule the dialog to reopen.')
+
+
+class ReopenCommandHandler(adsk.core.CustomEventHandler):
+    def notify(self, _args):
+        global _reopen_after_execute, _next_selection
+        if not _reopen_after_execute:
+            return
+        _reopen_after_execute = False
+        try:
+            cmd_def = _ui.commandDefinitions.itemById(_CMD_ID)
+            if cmd_def and cmd_def.execute():
+                return
+            _next_selection = None
+            _ui.messageBox('Parameter Manager could not reopen after applying changes.')
+        except:
+            _next_selection = None
+            _ui.messageBox('Parameter Manager could not reopen:\n{}'.format(traceback.format_exc()))
+
+
 def run(context):
-    global _app, _ui
+    global _app, _ui, _reopen_after_execute, _next_selection
     try:
+        _reopen_after_execute = False
+        _next_selection = None
         _app = adsk.core.Application.get()
         _ui = _app.userInterface
+
+        _app.unregisterCustomEvent(_REOPEN_EVENT_ID)
+        reopen_event = _app.registerCustomEvent(_REOPEN_EVENT_ID)
+        if not reopen_event:
+            raise RuntimeError('Could not register the Parameter Manager reopen event.')
+        _add_handlers(reopen_event, ReopenCommandHandler())
 
         cmd_defs = _ui.commandDefinitions
         existing = cmd_defs.itemById(_CMD_ID)
@@ -556,7 +565,10 @@ def run(context):
 
 
 def stop(context):
+    global _reopen_after_execute, _next_selection
     try:
+        _reopen_after_execute = False
+        _next_selection = None
         if _ui:
             workspace = _ui.workspaces.itemById(_WORKSPACE_ID)
             panel = workspace.toolbarPanels.itemById(_PANEL_ID)
@@ -566,6 +578,7 @@ def stop(context):
             cmd_def = _ui.commandDefinitions.itemById(_CMD_ID)
             if cmd_def:
                 cmd_def.deleteMe()
+            _app.unregisterCustomEvent(_REOPEN_EVENT_ID)
         _handlers.clear()
     except:
         if _ui:
