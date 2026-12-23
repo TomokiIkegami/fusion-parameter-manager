@@ -7,6 +7,7 @@ import adsk.fusion
 import traceback
 import json
 import re
+from types import SimpleNamespace
 
 _app = None
 _ui = None
@@ -278,6 +279,7 @@ class CommandCreatedHandler(adsk.core.CommandCreatedEventHandler):
             group_map = _get_group_map(design)
             alias_map = _get_parameter_alias_map(design)
             cmd = args.command
+            cmd.isOKButtonVisible = False
             inputs = cmd.commandInputs
 
             inputs.addTextBoxCommandInput(
@@ -330,20 +332,26 @@ class CommandCreatedHandler(adsk.core.CommandCreatedEventHandler):
             group_action.listItems.add(_GROUP_ACTION_DELETE, False, '')
             inputs.addStringValueInput('pm_group_rename', 'New group name', '')
 
+            inputs.addBoolValueInput('pm_apply', 'Apply changes', True, '', False)
+
             _refresh_parameter_dropdown_for_group(inputs, design, group_map, alias_map)
             _load_selected_parameter(inputs, design, group_map, alias_map)
 
             on_input = InputChangedHandler()
             on_input.reset_edit_baseline(inputs)
-            _add_handlers(cmd.inputChanged, on_input)
             on_execute = ExecuteHandler()
             on_execute.set_input_handler(on_input)
+            on_input.set_execute_handler(on_execute)
+            _add_handlers(cmd.inputChanged, on_input)
             _add_handlers(cmd.execute, on_execute)
         except:
             _ui.messageBox('Parameter Manager error:\n{}'.format(traceback.format_exc()))
 
 
 class InputChangedHandler(adsk.core.InputChangedEventHandler):
+    def set_execute_handler(self, handler):
+        self._execute_handler = handler
+
     def reset_edit_baseline(self, inputs):
         self._edit_baseline = _edit_parameter_values(inputs)
         _update_parameter_editor_state(inputs, self._edit_baseline)
@@ -351,6 +359,14 @@ class InputChangedHandler(adsk.core.InputChangedEventHandler):
     def notify(self, args):
         try:
             changed = args.input
+            if changed.id == 'pm_apply':
+                if changed.value:
+                    try:
+                        self._execute_handler.notify(SimpleNamespace(
+                            command=SimpleNamespace(commandInputs=args.inputs)))
+                    finally:
+                        changed.value = False
+                return
             if changed.id in (
                     'pm_new_group', 'pm_add_suffix', 'pm_add_expression',
                     'pm_add_unit', 'pm_add_comment',
@@ -403,7 +419,6 @@ class ExecuteHandler(adsk.core.CommandEventHandler):
         self._input_handler.reset_edit_baseline(inputs)
 
     def notify(self, args):
-        args.isValidResult = False
         try:
             design = _active_design()
             if not design:
@@ -423,18 +438,12 @@ class ExecuteHandler(adsk.core.CommandEventHandler):
                 self._reset_after_success(
                     inputs, design, group_map, alias_map, new_group_name,
                     _selected_name(_find_input(inputs, 'pm_parameter')))
-                _ui.messageBox(
-                    'Parameter Manager: group "{}" renamed to "{}".'
-                    .format(selected_group, new_group_name))
                 return
             if group_action == _GROUP_ACTION_DELETE:
                 _delete_group(design, selected_group, group_map, alias_map)
                 _save_group_map(design, group_map, alias_map)
                 self._reset_after_success(
                     inputs, design, group_map, alias_map, _UNCLASSIFIED)
-                _ui.messageBox(
-                    'Parameter Manager: group "{}" deleted. Its parameters were moved to Unclassified.'
-                    .format(selected_group))
                 return
             if group_action != _GROUP_ACTION_NONE:
                 raise ValueError('Select a valid group action.')
@@ -524,7 +533,6 @@ class ExecuteHandler(adsk.core.CommandEventHandler):
             self._reset_after_success(
                 inputs, design, group_map, alias_map,
                 selected_group, selected_parameter)
-            _ui.messageBox('Parameter Manager: changes applied.')
         except:
             _ui.messageBox('Parameter Manager could not apply the changes:\n{}'.format(traceback.format_exc()))
 
