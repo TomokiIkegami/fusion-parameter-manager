@@ -7,6 +7,7 @@ import adsk.fusion
 import traceback
 import json
 import re
+import threading
 
 _app = None
 _ui = None
@@ -26,6 +27,7 @@ _GROUP_ACTION_RENAME = 'Rename selected group'
 _GROUP_ACTION_DELETE = 'Delete selected group'
 _reopen_after_execute = False
 _next_selection = None
+_reopen_timer = None
 
 
 def _active_design():
@@ -500,15 +502,26 @@ class ExecuteHandler(adsk.core.CommandEventHandler):
             _ui.messageBox('Parameter Manager could not apply the changes:\n{}'.format(traceback.format_exc()))
 
 
+def _fire_reopen_event(app):
+    global _reopen_after_execute, _next_selection, _reopen_timer
+    if not _reopen_after_execute:
+        _reopen_timer = None
+        return
+    if not app.fireCustomEvent(_REOPEN_EVENT_ID):
+        _reopen_after_execute = False
+        _next_selection = None
+        print('Parameter Manager could not schedule the dialog to reopen.')
+    _reopen_timer = None
+
+
 class CommandDestroyedHandler(adsk.core.CommandEventHandler):
     def notify(self, _args):
-        global _reopen_after_execute, _next_selection
+        global _reopen_timer
         if not _reopen_after_execute:
             return
-        if not _app.fireCustomEvent(_REOPEN_EVENT_ID):
-            _reopen_after_execute = False
-            _next_selection = None
-            _ui.messageBox('Parameter Manager could not schedule the dialog to reopen.')
+        _reopen_timer = threading.Timer(0.1, _fire_reopen_event, args=(_app,))
+        _reopen_timer.daemon = True
+        _reopen_timer.start()
 
 
 class ReopenCommandHandler(adsk.core.CustomEventHandler):
@@ -529,8 +542,11 @@ class ReopenCommandHandler(adsk.core.CustomEventHandler):
 
 
 def run(context):
-    global _app, _ui, _reopen_after_execute, _next_selection
+    global _app, _ui, _reopen_after_execute, _next_selection, _reopen_timer
     try:
+        if _reopen_timer:
+            _reopen_timer.cancel()
+            _reopen_timer = None
         _reopen_after_execute = False
         _next_selection = None
         _app = adsk.core.Application.get()
@@ -565,8 +581,11 @@ def run(context):
 
 
 def stop(context):
-    global _reopen_after_execute, _next_selection
+    global _reopen_after_execute, _next_selection, _reopen_timer
     try:
+        if _reopen_timer:
+            _reopen_timer.cancel()
+            _reopen_timer = None
         _reopen_after_execute = False
         _next_selection = None
         if _ui:
