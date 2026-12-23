@@ -29,6 +29,12 @@ _GROUP_ACTION_DELETE = 'Delete selected group'
 _reopen_after_execute = False
 _next_selection = None
 _reopen_timer = None
+_pending_close_snapshot = None
+_restore_input_snapshot = None
+_RESTORE_STRING_INPUT_IDS = (
+    'pm_new_group', 'pm_name', 'pm_expression', 'pm_comment',
+    'pm_add_suffix', 'pm_add_expression', 'pm_add_unit',
+    'pm_add_comment', 'pm_group_rename')
 
 
 def _active_design():
@@ -189,6 +195,27 @@ def _new_parameter_input_active(inputs):
     return bool(new_group) or add_values != ('', '0 mm', 'mm', '')
 
 
+def _has_unapplied_changes(inputs, edit_baseline):
+    return (
+        _edit_parameter_values(inputs) != edit_baseline
+        or _new_parameter_input_active(inputs)
+        or _selected_name(_find_input(inputs, 'pm_group_action'))
+        != _GROUP_ACTION_NONE
+    )
+
+
+def _snapshot_command_inputs(inputs):
+    snapshot = {
+        'pm_group': _selected_name(_find_input(inputs, 'pm_group')),
+        'pm_parameter': _selected_name(_find_input(inputs, 'pm_parameter')),
+        'pm_group_action': _selected_name(
+            _find_input(inputs, 'pm_group_action')),
+    }
+    for input_id in _RESTORE_STRING_INPUT_IDS:
+        snapshot[input_id] = _find_input(inputs, input_id).value
+    return snapshot
+
+
 def _update_parameter_editor_state(inputs, edit_baseline):
     adding = _new_parameter_input_active(inputs)
     editing = _edit_parameter_values(inputs) != edit_baseline
@@ -275,8 +302,10 @@ def _add_handlers(event, handler):
 
 class CommandCreatedHandler(adsk.core.CommandCreatedEventHandler):
     def notify(self, args):
-        global _next_selection
+        global _next_selection, _restore_input_snapshot
         try:
+            restore_snapshot = _restore_input_snapshot
+            _restore_input_snapshot = None
             design = _active_design()
             if not design:
                 _ui.messageBox('Open a Fusion design before using Parameter Manager.')
@@ -286,6 +315,7 @@ class CommandCreatedHandler(adsk.core.CommandCreatedEventHandler):
             alias_map = _get_parameter_alias_map(design)
             cmd = args.command
             cmd.isExecutedWhenPreEmpted = False
+            cmd.cancelButtonText = 'Close'
             inputs = cmd.commandInputs
 
             inputs.addTextBoxCommandInput(
@@ -296,6 +326,10 @@ class CommandCreatedHandler(adsk.core.CommandCreatedEventHandler):
             # Step 1: Select or create group
             groups = _groups_for_design(design, group_map)
             preferred_group, preferred_parameter = _next_selection or ('', '')
+            if restore_snapshot:
+                preferred_group = restore_snapshot.get('pm_group', preferred_group)
+                preferred_parameter = restore_snapshot.get(
+                    'pm_parameter', preferred_parameter)
             group_dd = inputs.addDropDownCommandInput(
                 'pm_group', '1. Group',
                 adsk.core.DropDownStyles.TextListDropDownStyle)
@@ -344,12 +378,29 @@ class CommandCreatedHandler(adsk.core.CommandCreatedEventHandler):
             _refresh_parameter_dropdown_for_group(
                 inputs, design, group_map, alias_map, preferred_parameter)
             _load_selected_parameter(inputs, design, group_map, alias_map)
+
+            if restore_snapshot:
+                for input_id in _RESTORE_STRING_INPUT_IDS:
+                    if input_id not in (
+                            'pm_name', 'pm_expression', 'pm_comment'):
+                        _find_input(inputs, input_id).value = restore_snapshot[input_id]
+                _populate_dropdown(
+                    group_action,
+                    [_GROUP_ACTION_NONE, _GROUP_ACTION_RENAME,
+                     _GROUP_ACTION_DELETE],
+                    restore_snapshot['pm_group_action'])
+
             _next_selection = None
 
             on_input = InputChangedHandler()
             on_input.reset_edit_baseline(inputs)
+            if restore_snapshot:
+                for input_id in ('pm_name', 'pm_expression', 'pm_comment'):
+                    _find_input(inputs, input_id).value = restore_snapshot[input_id]
+                _update_parameter_editor_state(inputs, on_input._edit_baseline)
             on_execute = ExecuteHandler()
             on_destroy = CommandDestroyedHandler()
+            on_destroy.set_edit_baseline(on_input._edit_baseline)
             _add_handlers(cmd.inputChanged, on_input)
             _add_handlers(cmd.execute, on_execute)
             _add_handlers(cmd.destroy, on_destroy)
@@ -505,9 +556,10 @@ class ExecuteHandler(adsk.core.CommandEventHandler):
 
 def _fire_reopen_event(app):
     global _reopen_after_execute, _next_selection, _reopen_timer
+    global _pending_close_snapshot
     last_error = 'Fusion did not accept the custom event.'
     for _ in range(20):
-        if not _reopen_after_execute:
+        if not _reopen_after_execute and _pending_close_snapshot is None:
             _reopen_timer = None
             return
         try:
@@ -520,15 +572,24 @@ def _fire_reopen_event(app):
 
     _reopen_after_execute = False
     _next_selection = None
+    _pending_close_snapshot = None
     _reopen_timer = None
     print('Parameter Manager could not schedule the dialog to reopen: {}'.format(last_error))
 
 
 class CommandDestroyedHandler(adsk.core.CommandEventHandler):
+    def set_edit_baseline(self, edit_baseline):
+        self._edit_baseline = edit_baseline
+
     def notify(self, _args):
-        global _reopen_timer
+        global _reopen_timer, _pending_close_snapshot
         if not _reopen_after_execute:
-            return
+            inputs = _args.command.commandInputs
+            if not _has_unapplied_changes(inputs, self._edit_baseline):
+                return
+            _pending_close_snapshot = _snapshot_command_inputs(inputs)
+        if _reopen_timer:
+            _reopen_timer.cancel()
         _reopen_timer = threading.Timer(0.1, _fire_reopen_event, args=(_app,))
         _reopen_timer.daemon = True
         _reopen_timer.start()
@@ -537,28 +598,54 @@ class CommandDestroyedHandler(adsk.core.CommandEventHandler):
 class ReopenCommandHandler(adsk.core.CustomEventHandler):
     def notify(self, _args):
         global _reopen_after_execute, _next_selection
-        if not _reopen_after_execute:
+        global _pending_close_snapshot, _restore_input_snapshot
+        if _reopen_after_execute:
+            _reopen_after_execute = False
+            try:
+                cmd_def = _ui.commandDefinitions.itemById(_CMD_ID)
+                if cmd_def and cmd_def.execute():
+                    return
+                _next_selection = None
+                _ui.messageBox('Parameter Manager could not reopen after applying changes.')
+            except:
+                _next_selection = None
+                _ui.messageBox('Parameter Manager could not reopen:\n{}'.format(traceback.format_exc()))
             return
-        _reopen_after_execute = False
+
+        snapshot = _pending_close_snapshot
+        if snapshot is None:
+            return
+        _pending_close_snapshot = None
         try:
+            result = _ui.messageBox(
+                'Close without applying your changes?\nSelect No to return to editing.',
+                'Parameter Manager',
+                adsk.core.MessageBoxButtonTypes.YesNoButtonType)
+            if result == adsk.core.DialogResults.DialogYes:
+                return
+
+            _restore_input_snapshot = snapshot
             cmd_def = _ui.commandDefinitions.itemById(_CMD_ID)
             if cmd_def and cmd_def.execute():
                 return
-            _next_selection = None
-            _ui.messageBox('Parameter Manager could not reopen after applying changes.')
+            _restore_input_snapshot = None
+            _ui.messageBox('Parameter Manager could not return to editing.')
         except:
-            _next_selection = None
-            _ui.messageBox('Parameter Manager could not reopen:\n{}'.format(traceback.format_exc()))
+            _restore_input_snapshot = None
+            _ui.messageBox('Parameter Manager could not return to editing:\n{}'.format(traceback.format_exc()))
 
 
 def run(context):
     global _app, _ui, _reopen_after_execute, _next_selection, _reopen_timer
+    global _pending_close_snapshot, _restore_input_snapshot
     try:
         if _reopen_timer:
             _reopen_timer.cancel()
             _reopen_timer = None
         _reopen_after_execute = False
         _next_selection = None
+        _pending_close_snapshot = None
+        _restore_input_snapshot = None
         _app = adsk.core.Application.get()
         _ui = _app.userInterface
 
@@ -592,12 +679,15 @@ def run(context):
 
 def stop(context):
     global _reopen_after_execute, _next_selection, _reopen_timer
+    global _pending_close_snapshot, _restore_input_snapshot
     try:
         if _reopen_timer:
             _reopen_timer.cancel()
             _reopen_timer = None
         _reopen_after_execute = False
         _next_selection = None
+        _pending_close_snapshot = None
+        _restore_input_snapshot = None
         if _ui:
             workspace = _ui.workspaces.itemById(_WORKSPACE_ID)
             panel = workspace.toolbarPanels.itemById(_PANEL_ID)
