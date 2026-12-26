@@ -6,13 +6,20 @@ import adsk.core
 import adsk.fusion
 import traceback
 import json
+import os
 import re
+import tempfile
+import threading
+import time
 
 _app = None
 _ui = None
 _handlers = []
+_DEBUG_LOG_PATH = os.path.join(
+    tempfile.gettempdir(), 'ParameterManager-debug.log')
 _CMD_ID = 'ParameterManager_Open'
 _CMD_NAME = 'Parameter Manager'
+_REOPEN_EVENT_ID = 'ParameterManager_Reopen'
 _WORKSPACE_ID = 'FusionSolidEnvironment'
 _PANEL_ID = 'SolidScriptsAddinsPanel'
 _ATTR_GROUP = 'ParameterManager'
@@ -23,6 +30,23 @@ _NO_PARAM = '(No parameters in this group)'
 _GROUP_ACTION_NONE = 'No group action'
 _GROUP_ACTION_RENAME = 'Rename selected group'
 _GROUP_ACTION_DELETE = 'Delete selected group'
+_reopen_after_execute = False
+_next_selection = None
+_reopen_timer = None
+_pending_close_snapshot = None
+_restore_input_snapshot = None
+_pending_reopen_error = None
+_failed_apply_may_have_mutated = False
+_RESTORE_STRING_INPUT_IDS = (
+    'pm_new_group', 'pm_name', 'pm_expression', 'pm_comment',
+    'pm_add_suffix', 'pm_add_expression', 'pm_add_unit',
+    'pm_add_comment', 'pm_group_rename')
+
+
+def _debug_log(message):
+    timestamp = time.strftime('%Y-%m-%d %H:%M:%S')
+    with open(_DEBUG_LOG_PATH, 'a', encoding='utf-8') as log_file:
+        log_file.write('[{}] {}\n'.format(timestamp, message))
 
 
 def _active_design():
@@ -100,7 +124,9 @@ def _parameters_in_group(design, group_map, group_name, alias_map=None):
     return params
 
 
-def _rename_group(design, old_group, new_group, group_map, alias_map):
+def _rename_group(
+        design, old_group, new_group, group_map, alias_map,
+        on_mutation=None, rollback_actions=None):
     if old_group == _UNCLASSIFIED:
         raise ValueError('The Unclassified group cannot be renamed.')
     if not re.match(r'^[A-Za-z_][A-Za-z0-9_]*$', new_group):
@@ -125,7 +151,11 @@ def _rename_group(design, old_group, new_group, group_map, alias_map):
             planned_names.add(new_name)
             rename_pairs.append((param, old_name, new_name))
 
+    if rename_pairs and on_mutation:
+        on_mutation()
     for param, old_name, new_name in rename_pairs:
+        if rollback_actions is not None:
+            rollback_actions.append((param, 'name', old_name))
         param.name = new_name
         group_map.pop(old_name, None)
         alias_map[new_name] = alias_map.pop(old_name)
@@ -181,6 +211,27 @@ def _new_parameter_input_active(inputs):
                            'pm_add_suffix', 'pm_add_expression',
                            'pm_add_unit', 'pm_add_comment'))
     return bool(new_group) or add_values != ('', '0 mm', 'mm', '')
+
+
+def _has_unapplied_changes(inputs, edit_baseline):
+    return (
+        _edit_parameter_values(inputs) != edit_baseline
+        or _new_parameter_input_active(inputs)
+        or _selected_name(_find_input(inputs, 'pm_group_action'))
+        != _GROUP_ACTION_NONE
+    )
+
+
+def _snapshot_command_inputs(inputs):
+    snapshot = {
+        'pm_group': _selected_name(_find_input(inputs, 'pm_group')),
+        'pm_parameter': _selected_name(_find_input(inputs, 'pm_parameter')),
+        'pm_group_action': _selected_name(
+            _find_input(inputs, 'pm_group_action')),
+    }
+    for input_id in _RESTORE_STRING_INPUT_IDS:
+        snapshot[input_id] = _find_input(inputs, input_id).value
+    return snapshot
 
 
 def _update_parameter_editor_state(inputs, edit_baseline):
@@ -262,35 +313,62 @@ def _load_selected_parameter(inputs, design, group_map, alias_map):
     _find_input(inputs, 'pm_comment').value = param.comment
 
 
-def _add_handlers(event, handler):
+def _add_handlers(event, handler, command_handlers=None):
     event.add(handler)
     _handlers.append(handler)
+    if command_handlers is not None:
+        command_handlers.append(handler)
 
 
 class CommandCreatedHandler(adsk.core.CommandCreatedEventHandler):
     def notify(self, args):
+        global _next_selection, _restore_input_snapshot
+        global _pending_reopen_error, _pending_close_snapshot
+        global _reopen_after_execute
         try:
             design = _active_design()
             if not design:
                 _ui.messageBox('Open a Fusion design before using Parameter Manager.')
                 return
 
+            recovery_error = _pending_reopen_error
+            restore_snapshot = _restore_input_snapshot
+            if recovery_error == 'apply':
+                _ui.messageBox(
+                    'Changes were applied, but Parameter Manager could not '
+                    'reopen automatically. It has now been opened manually.')
+            elif recovery_error == 'close':
+                restore_snapshot = _pending_close_snapshot
+                _ui.messageBox(
+                    'Parameter Manager could not confirm the previous close. '
+                    'Your unapplied edits have been restored; review them '
+                    'before applying.')
+
             group_map = _get_group_map(design)
             alias_map = _get_parameter_alias_map(design)
             cmd = args.command
+            cmd.isExecutedWhenPreEmpted = False
+            cmd.cancelButtonText = 'Close'
             inputs = cmd.commandInputs
 
             inputs.addTextBoxCommandInput(
                 'pm_info', 'Parameter Manager',
-                '1. Select a group (or type a new group name).\n2. Edit an existing parameter, or add a new one. The other section is disabled while editing or adding.',
+                '1. Select a group (or type a new group name).\n2. Edit an existing parameter, or add a new one. The other section is disabled while editing or adding. After applying, the dialog reopens automatically.',
                 2, True)
 
             # Step 1: Select or create group
             groups = _groups_for_design(design, group_map)
+            preferred_group, preferred_parameter = _next_selection or ('', '')
+            if restore_snapshot:
+                preferred_group = restore_snapshot.get('pm_group', preferred_group)
+                preferred_parameter = restore_snapshot.get(
+                    'pm_parameter', preferred_parameter)
             group_dd = inputs.addDropDownCommandInput(
                 'pm_group', '1. Group',
                 adsk.core.DropDownStyles.TextListDropDownStyle)
-            _populate_dropdown(group_dd, groups, groups[0])
+            _populate_dropdown(
+                group_dd, groups,
+                preferred_group if preferred_group in groups else groups[0])
 
             inputs.addStringValueInput('pm_new_group', 'New group name (for new parameter)', '')
 
@@ -330,14 +408,46 @@ class CommandCreatedHandler(adsk.core.CommandCreatedEventHandler):
             group_action.listItems.add(_GROUP_ACTION_DELETE, False, '')
             inputs.addStringValueInput('pm_group_rename', 'New group name', '')
 
-            _refresh_parameter_dropdown_for_group(inputs, design, group_map, alias_map)
+            _refresh_parameter_dropdown_for_group(
+                inputs, design, group_map, alias_map, preferred_parameter)
             _load_selected_parameter(inputs, design, group_map, alias_map)
+
+            if restore_snapshot:
+                for input_id in _RESTORE_STRING_INPUT_IDS:
+                    if input_id not in (
+                            'pm_name', 'pm_expression', 'pm_comment'):
+                        _find_input(inputs, input_id).value = restore_snapshot[input_id]
+                _populate_dropdown(
+                    group_action,
+                    [_GROUP_ACTION_NONE, _GROUP_ACTION_RENAME,
+                     _GROUP_ACTION_DELETE],
+                    restore_snapshot['pm_group_action'])
 
             on_input = InputChangedHandler()
             on_input.reset_edit_baseline(inputs)
-            _add_handlers(cmd.inputChanged, on_input)
+            if restore_snapshot:
+                for input_id in ('pm_name', 'pm_expression', 'pm_comment'):
+                    _find_input(inputs, input_id).value = restore_snapshot[input_id]
+                _update_parameter_editor_state(inputs, on_input._edit_baseline)
             on_execute = ExecuteHandler()
-            _add_handlers(cmd.execute, on_execute)
+            on_destroy = CommandDestroyedHandler()
+            on_destroy.set_edit_baseline(on_input._edit_baseline)
+            command_handlers = []
+            on_destroy.set_command_handlers(command_handlers)
+            _add_handlers(cmd.inputChanged, on_input, command_handlers)
+            _add_handlers(cmd.execute, on_execute, command_handlers)
+            _add_handlers(cmd.destroy, on_destroy, command_handlers)
+            _debug_log(
+                'Command opened; handlers total={}, command handlers={}'
+                .format(len(_handlers), len(command_handlers)))
+            if recovery_error == 'apply':
+                _reopen_after_execute = False
+            elif recovery_error == 'close':
+                _pending_close_snapshot = None
+            if recovery_error:
+                _pending_reopen_error = None
+            _restore_input_snapshot = None
+            _next_selection = None
         except:
             _ui.messageBox('Parameter Manager error:\n{}'.format(traceback.format_exc()))
 
@@ -375,6 +485,21 @@ class InputChangedHandler(adsk.core.InputChangedEventHandler):
 
 class ExecuteHandler(adsk.core.CommandEventHandler):
     def notify(self, args):
+        global _reopen_after_execute, _next_selection
+        global _failed_apply_may_have_mutated
+        mutation_started = False
+        parameter_edit_started = False
+        untracked_model_mutation = False
+        rollback_actions = []
+        metadata_save_started = False
+        original_group_map = None
+        original_alias_map = None
+
+        def mark_model_mutation():
+            nonlocal mutation_started
+            mutation_started = True
+
+        _failed_apply_may_have_mutated = False
         try:
             design = _active_design()
             if not design:
@@ -382,25 +507,32 @@ class ExecuteHandler(adsk.core.CommandEventHandler):
             inputs = args.command.commandInputs
             group_map = _get_group_map(design)
             alias_map = _get_parameter_alias_map(design)
+            original_group_map = dict(group_map)
+            original_alias_map = dict(alias_map)
             params = design.userParameters
 
             selected_group = _selected_name(_find_input(inputs, 'pm_group')) or _UNCLASSIFIED
+            selected_parameter = _selected_name(_find_input(inputs, 'pm_parameter'))
             group_action = _selected_name(_find_input(inputs, 'pm_group_action'))
             if group_action == _GROUP_ACTION_RENAME:
                 new_group_name = _find_input(inputs, 'pm_group_rename').value.strip()
                 _rename_group(
-                    design, selected_group, new_group_name, group_map, alias_map)
+                    design, selected_group, new_group_name, group_map,
+                    alias_map, mark_model_mutation, rollback_actions)
+                mark_model_mutation()
+                metadata_save_started = True
                 _save_group_map(design, group_map, alias_map)
-                _ui.messageBox(
-                    'Parameter Manager: group "{}" renamed to "{}".'
-                    .format(selected_group, new_group_name))
+                _next_selection = (
+                    new_group_name, selected_parameter)
+                _reopen_after_execute = True
                 return
             if group_action == _GROUP_ACTION_DELETE:
                 _delete_group(design, selected_group, group_map, alias_map)
+                mark_model_mutation()
+                metadata_save_started = True
                 _save_group_map(design, group_map, alias_map)
-                _ui.messageBox(
-                    'Parameter Manager: group "{}" deleted. Its parameters were moved to Unclassified.'
-                    .format(selected_group))
+                _next_selection = (_UNCLASSIFIED, '')
+                _reopen_after_execute = True
                 return
             if group_action != _GROUP_ACTION_NONE:
                 raise ValueError('Select a valid group action.')
@@ -436,16 +568,29 @@ class ExecuteHandler(adsk.core.CommandEventHandler):
 
                     if new_name != old_name and params.itemByName(new_name):
                         raise ValueError('A Fusion parameter named "{}" already exists.'.format(new_name))
+
+                    old_expression = param.expression
+                    old_comment = param.comment
+                    parameter_edit_started = True
                     if new_name != old_name:
+                        rollback_actions.append((param, 'name', old_name))
+                        mark_model_mutation()
                         param.name = new_name
 
+                    rollback_actions.append(
+                        (param, 'expression', old_expression))
+                    mark_model_mutation()
                     param.expression = expression
+
+                    rollback_actions.append((param, 'comment', old_comment))
+                    mark_model_mutation()
                     param.comment = comment
                     group_map.pop(old_name, None)
                     alias_map.pop(old_name, None)
                     group_map[new_name] = target_group
                     if has_alias:
                         alias_map[new_name] = requested_name
+                    selected_parameter = _parameter_display_name(param, alias_map)
 
 
             # Add a new parameter when its name is filled.
@@ -471,23 +616,225 @@ class ExecuteHandler(adsk.core.CommandEventHandler):
                 if not expr:
                     raise ValueError('Initial expression cannot be empty.')
                 value = adsk.core.ValueInput.createByString(expr)
+                untracked_model_mutation = True
+                mark_model_mutation()
                 new_param = params.add(fusion_name, value, unit, comment)
                 if not new_param:
                     raise RuntimeError('Fusion could not create the parameter "{}". Check the expression and unit.'.format(fusion_name))
                 group_map[fusion_name] = target_group
                 alias_map[fusion_name] = add_name
+                selected_parameter = add_name
+                selected_group = target_group
 
+            mark_model_mutation()
+            metadata_save_started = True
             _save_group_map(design, group_map, alias_map)
-            _ui.messageBox('Parameter Manager: changes applied.')
+            _next_selection = (selected_group, selected_parameter)
+            _reopen_after_execute = True
         except:
-            _ui.messageBox('Parameter Manager could not apply the changes:\n{}'.format(traceback.format_exc()))
+            error_message = traceback.format_exc()
+            rollback_errors = []
+            for param, attribute, original_value in reversed(rollback_actions):
+                try:
+                    setattr(param, attribute, original_value)
+                except Exception as rollback_error:
+                    rollback_errors.append(
+                        '{} rollback failed: {}\n{}'.format(
+                            attribute, rollback_error, traceback.format_exc()))
+            if (metadata_save_started
+                    and original_group_map is not None
+                    and original_alias_map is not None
+                    and not rollback_errors):
+                try:
+                    _save_group_map(
+                        design, original_group_map, original_alias_map)
+                except Exception:
+                    rollback_errors.append(
+                        'Group metadata rollback failed:\n{}'.format(
+                            traceback.format_exc()))
+
+            if rollback_errors:
+                _failed_apply_may_have_mutated = True
+                error_message = (
+                    'The Fusion model may have been partially changed. '
+                    'Rollback could not restore all values; the editor will '
+                    'not be restored to avoid selecting a different parameter.\n\n'
+                    '{}\n\n{}'.format(
+                        error_message, '\n'.join(rollback_errors)))
+            elif parameter_edit_started:
+                mutation_started = False
+                _failed_apply_may_have_mutated = False
+                error_message = (
+                    'The parameter changes were rolled back after the Apply '
+                    'failed.\n\n{}'.format(error_message))
+            elif ((rollback_actions or metadata_save_started)
+                  and not untracked_model_mutation):
+                mutation_started = False
+                _failed_apply_may_have_mutated = False
+                error_message = (
+                    'The model changes were rolled back after the Apply '
+                    'failed.\n\n{}'.format(error_message))
+            elif mutation_started:
+                _failed_apply_may_have_mutated = True
+                error_message = (
+                    'The Fusion model may have been partially changed. '
+                    'The editor will not be restored to avoid selecting a '
+                    'different parameter. Verify the model before retrying.\n\n'
+                    '{}'.format(error_message))
+            _ui.messageBox(
+                'Parameter Manager could not apply the changes:\n{}'
+                .format(error_message))
+
+
+def _fire_reopen_event(app):
+    global _reopen_after_execute, _next_selection, _reopen_timer
+    global _pending_close_snapshot, _pending_reopen_error
+    last_error = 'Fusion did not accept the custom event.'
+    for _ in range(20):
+        if not _reopen_after_execute and _pending_close_snapshot is None:
+            _reopen_timer = None
+            return
+        try:
+            if app.fireCustomEvent(_REOPEN_EVENT_ID):
+                _reopen_timer = None
+                return
+        except Exception:
+            last_error = traceback.format_exc()
+        time.sleep(0.1)
+
+    if _reopen_after_execute:
+        _pending_reopen_error = 'apply'
+    elif _pending_close_snapshot is not None:
+        _pending_reopen_error = 'close'
+    _reopen_timer = None
+    _debug_log(
+        'Could not dispatch the recovery event; pending operation={} '
+        'was preserved. Reopen Parameter Manager manually. {}'.format(
+            _pending_reopen_error, last_error))
+
+
+class CommandDestroyedHandler(adsk.core.CommandEventHandler):
+    def set_edit_baseline(self, edit_baseline):
+        self._edit_baseline = edit_baseline
+
+    def set_command_handlers(self, command_handlers):
+        self._command_handlers = command_handlers
+
+    def notify(self, _args):
+        global _reopen_timer, _pending_close_snapshot
+        global _failed_apply_may_have_mutated
+        try:
+            if _failed_apply_may_have_mutated:
+                _failed_apply_may_have_mutated = False
+                _pending_close_snapshot = None
+                _debug_log(
+                    'Command destroyed after a failed Apply that may have '
+                    'mutated the model; stale input restoration was skipped.')
+                return
+            if not _reopen_after_execute:
+                inputs = _args.command.commandInputs
+                if not _has_unapplied_changes(inputs, self._edit_baseline):
+                    return
+                _pending_close_snapshot = _snapshot_command_inputs(inputs)
+            if _reopen_timer:
+                _reopen_timer.cancel()
+            _reopen_timer = threading.Timer(
+                0.1, _fire_reopen_event, args=(_app,))
+            _reopen_timer.daemon = True
+            _reopen_timer.start()
+        finally:
+            removed = 0
+            for handler in self._command_handlers:
+                if handler in _handlers:
+                    _handlers.remove(handler)
+                    removed += 1
+            self._command_handlers.clear()
+            _debug_log(
+                'Command destroyed; handlers released={}, remaining={}'
+                .format(removed, len(_handlers)))
+
+
+class ReopenCommandHandler(adsk.core.CustomEventHandler):
+    def notify(self, _args):
+        global _reopen_after_execute, _next_selection
+        global _pending_close_snapshot, _restore_input_snapshot
+        global _pending_reopen_error
+        if _reopen_after_execute:
+            _reopen_after_execute = False
+            try:
+                cmd_def = _ui.commandDefinitions.itemById(_CMD_ID)
+                if cmd_def and cmd_def.execute():
+                    return
+                _pending_reopen_error = 'apply'
+                _ui.messageBox(
+                    'Changes were applied, but Parameter Manager could not '
+                    'reopen. Reopen it manually; the previous selection '
+                    'will be restored.')
+            except:
+                _pending_reopen_error = 'apply'
+                _ui.messageBox(
+                    'Changes were applied, but Parameter Manager could not '
+                    'reopen. Reopen it manually; the previous selection '
+                    'will be restored.\n{}'.format(traceback.format_exc()))
+            return
+
+        snapshot = _pending_close_snapshot
+        if snapshot is None:
+            return
+        _pending_close_snapshot = None
+        try:
+            result = _ui.messageBox(
+                'Close without applying your changes?\nSelect No to return to editing.',
+                'Parameter Manager',
+                adsk.core.MessageBoxButtonTypes.YesNoButtonType)
+            if result == adsk.core.DialogResults.DialogYes:
+                return
+
+            _restore_input_snapshot = snapshot
+            cmd_def = _ui.commandDefinitions.itemById(_CMD_ID)
+            if cmd_def and cmd_def.execute():
+                return
+            _restore_input_snapshot = None
+            _pending_close_snapshot = snapshot
+            _pending_reopen_error = 'close'
+            _ui.messageBox(
+                'Parameter Manager could not return to editing. Your '
+                'unapplied edits are preserved; reopen it manually to restore them.')
+        except:
+            _restore_input_snapshot = None
+            _pending_close_snapshot = snapshot
+            _pending_reopen_error = 'close'
+            _ui.messageBox(
+                'Parameter Manager could not return to editing. Your '
+                'unapplied edits are preserved; reopen it manually to '
+                'restore them.\n{}'.format(traceback.format_exc()))
 
 
 def run(context):
-    global _app, _ui
+    global _app, _ui, _reopen_after_execute, _next_selection, _reopen_timer
+    global _pending_close_snapshot, _restore_input_snapshot
+    global _pending_reopen_error, _failed_apply_may_have_mutated
     try:
+        if _reopen_timer:
+            _reopen_timer.cancel()
+            _reopen_timer = None
+        _reopen_after_execute = False
+        _next_selection = None
+        _pending_close_snapshot = None
+        _restore_input_snapshot = None
+        _pending_reopen_error = None
+        _failed_apply_may_have_mutated = False
         _app = adsk.core.Application.get()
         _ui = _app.userInterface
+        with open(_DEBUG_LOG_PATH, 'w', encoding='utf-8') as log_file:
+            log_file.write('Parameter Manager debug log\n')
+        _debug_log('Add-in run() started')
+
+        _app.unregisterCustomEvent(_REOPEN_EVENT_ID)
+        reopen_event = _app.registerCustomEvent(_REOPEN_EVENT_ID)
+        if not reopen_event:
+            raise RuntimeError('Could not register the Parameter Manager reopen event.')
+        _add_handlers(reopen_event, ReopenCommandHandler())
 
         cmd_defs = _ui.commandDefinitions
         existing = cmd_defs.itemById(_CMD_ID)
@@ -512,7 +859,19 @@ def run(context):
 
 
 def stop(context):
+    global _reopen_after_execute, _next_selection, _reopen_timer
+    global _pending_close_snapshot, _restore_input_snapshot
+    global _pending_reopen_error, _failed_apply_may_have_mutated
     try:
+        if _reopen_timer:
+            _reopen_timer.cancel()
+            _reopen_timer = None
+        _reopen_after_execute = False
+        _next_selection = None
+        _pending_close_snapshot = None
+        _restore_input_snapshot = None
+        _pending_reopen_error = None
+        _failed_apply_may_have_mutated = False
         if _ui:
             workspace = _ui.workspaces.itemById(_WORKSPACE_ID)
             panel = workspace.toolbarPanels.itemById(_PANEL_ID)
@@ -522,7 +881,9 @@ def stop(context):
             cmd_def = _ui.commandDefinitions.itemById(_CMD_ID)
             if cmd_def:
                 cmd_def.deleteMe()
+            _app.unregisterCustomEvent(_REOPEN_EVENT_ID)
         _handlers.clear()
+        _debug_log('Add-in stopped; handlers remaining={}'.format(len(_handlers)))
     except:
         if _ui:
             _ui.messageBox('Failed to stop Parameter Manager:\n{}'.format(traceback.format_exc()))
