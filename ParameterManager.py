@@ -6,13 +6,17 @@ import adsk.core
 import adsk.fusion
 import traceback
 import json
+import os
 import re
+import tempfile
 import threading
 import time
 
 _app = None
 _ui = None
 _handlers = []
+_DEBUG_LOG_PATH = os.path.join(
+    tempfile.gettempdir(), 'ParameterManager-debug.log')
 _CMD_ID = 'ParameterManager_Open'
 _CMD_NAME = 'Parameter Manager'
 _REOPEN_EVENT_ID = 'ParameterManager_Reopen'
@@ -35,6 +39,12 @@ _RESTORE_STRING_INPUT_IDS = (
     'pm_new_group', 'pm_name', 'pm_expression', 'pm_comment',
     'pm_add_suffix', 'pm_add_expression', 'pm_add_unit',
     'pm_add_comment', 'pm_group_rename')
+
+
+def _debug_log(message):
+    timestamp = time.strftime('%Y-%m-%d %H:%M:%S')
+    with open(_DEBUG_LOG_PATH, 'a', encoding='utf-8') as log_file:
+        log_file.write('[{}] {}\n'.format(timestamp, message))
 
 
 def _active_design():
@@ -295,9 +305,11 @@ def _load_selected_parameter(inputs, design, group_map, alias_map):
     _find_input(inputs, 'pm_comment').value = param.comment
 
 
-def _add_handlers(event, handler):
+def _add_handlers(event, handler, command_handlers=None):
     event.add(handler)
     _handlers.append(handler)
+    if command_handlers is not None:
+        command_handlers.append(handler)
 
 
 class CommandCreatedHandler(adsk.core.CommandCreatedEventHandler):
@@ -401,9 +413,14 @@ class CommandCreatedHandler(adsk.core.CommandCreatedEventHandler):
             on_execute = ExecuteHandler()
             on_destroy = CommandDestroyedHandler()
             on_destroy.set_edit_baseline(on_input._edit_baseline)
-            _add_handlers(cmd.inputChanged, on_input)
-            _add_handlers(cmd.execute, on_execute)
-            _add_handlers(cmd.destroy, on_destroy)
+            command_handlers = []
+            on_destroy.set_command_handlers(command_handlers)
+            _add_handlers(cmd.inputChanged, on_input, command_handlers)
+            _add_handlers(cmd.execute, on_execute, command_handlers)
+            _add_handlers(cmd.destroy, on_destroy, command_handlers)
+            _debug_log(
+                'Command opened; handlers total={}, command handlers={}'
+                .format(len(_handlers), len(command_handlers)))
         except:
             _ui.messageBox('Parameter Manager error:\n{}'.format(traceback.format_exc()))
 
@@ -574,25 +591,41 @@ def _fire_reopen_event(app):
     _next_selection = None
     _pending_close_snapshot = None
     _reopen_timer = None
-    print('Parameter Manager could not schedule the dialog to reopen: {}'.format(last_error))
+    _debug_log(
+        'Could not schedule the dialog to reopen: {}'.format(last_error))
 
 
 class CommandDestroyedHandler(adsk.core.CommandEventHandler):
     def set_edit_baseline(self, edit_baseline):
         self._edit_baseline = edit_baseline
 
+    def set_command_handlers(self, command_handlers):
+        self._command_handlers = command_handlers
+
     def notify(self, _args):
         global _reopen_timer, _pending_close_snapshot
-        if not _reopen_after_execute:
-            inputs = _args.command.commandInputs
-            if not _has_unapplied_changes(inputs, self._edit_baseline):
-                return
-            _pending_close_snapshot = _snapshot_command_inputs(inputs)
-        if _reopen_timer:
-            _reopen_timer.cancel()
-        _reopen_timer = threading.Timer(0.1, _fire_reopen_event, args=(_app,))
-        _reopen_timer.daemon = True
-        _reopen_timer.start()
+        try:
+            if not _reopen_after_execute:
+                inputs = _args.command.commandInputs
+                if not _has_unapplied_changes(inputs, self._edit_baseline):
+                    return
+                _pending_close_snapshot = _snapshot_command_inputs(inputs)
+            if _reopen_timer:
+                _reopen_timer.cancel()
+            _reopen_timer = threading.Timer(
+                0.1, _fire_reopen_event, args=(_app,))
+            _reopen_timer.daemon = True
+            _reopen_timer.start()
+        finally:
+            removed = 0
+            for handler in self._command_handlers:
+                if handler in _handlers:
+                    _handlers.remove(handler)
+                    removed += 1
+            self._command_handlers.clear()
+            _debug_log(
+                'Command destroyed; handlers released={}, remaining={}'
+                .format(removed, len(_handlers)))
 
 
 class ReopenCommandHandler(adsk.core.CustomEventHandler):
@@ -648,6 +681,9 @@ def run(context):
         _restore_input_snapshot = None
         _app = adsk.core.Application.get()
         _ui = _app.userInterface
+        with open(_DEBUG_LOG_PATH, 'w', encoding='utf-8') as log_file:
+            log_file.write('Parameter Manager debug log\n')
+        _debug_log('Add-in run() started')
 
         _app.unregisterCustomEvent(_REOPEN_EVENT_ID)
         reopen_event = _app.registerCustomEvent(_REOPEN_EVENT_ID)
@@ -699,6 +735,7 @@ def stop(context):
                 cmd_def.deleteMe()
             _app.unregisterCustomEvent(_REOPEN_EVENT_ID)
         _handlers.clear()
+        _debug_log('Add-in stopped; handlers remaining={}'.format(len(_handlers)))
     except:
         if _ui:
             _ui.messageBox('Failed to stop Parameter Manager:\n{}'.format(traceback.format_exc()))
