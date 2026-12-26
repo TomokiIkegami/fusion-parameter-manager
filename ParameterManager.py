@@ -635,9 +635,11 @@ class ExecuteHandler(adsk.core.CommandEventHandler):
                     setattr(param, attribute, original_value)
                 except Exception as rollback_error:
                     rollback_errors.append(
-                        '{} rollback failed:\n{}'.format(
-                            attribute, traceback.format_exc()))
-            if metadata_save_started:
+                        '{} rollback failed: {}\n{}'.format(
+                            attribute, rollback_error, traceback.format_exc()))
+            if (metadata_save_started
+                    and original_group_map is not None
+                    and original_alias_map is not None):
                 try:
                     _save_group_map(
                         design, original_group_map, original_alias_map)
