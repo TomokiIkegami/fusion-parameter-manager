@@ -126,7 +126,7 @@ def _parameters_in_group(design, group_map, group_name, alias_map=None):
 
 def _rename_group(
         design, old_group, new_group, group_map, alias_map,
-        on_mutation=None):
+        on_mutation=None, rollback_actions=None):
     if old_group == _UNCLASSIFIED:
         raise ValueError('The Unclassified group cannot be renamed.')
     if not re.match(r'^[A-Za-z_][A-Za-z0-9_]*$', new_group):
@@ -154,6 +154,8 @@ def _rename_group(
     if rename_pairs and on_mutation:
         on_mutation()
     for param, old_name, new_name in rename_pairs:
+        if rollback_actions is not None:
+            rollback_actions.append((param, 'name', old_name))
         param.name = new_name
         group_map.pop(old_name, None)
         alias_map[new_name] = alias_map.pop(old_name)
@@ -487,6 +489,7 @@ class ExecuteHandler(adsk.core.CommandEventHandler):
         global _failed_apply_may_have_mutated
         mutation_started = False
         parameter_edit_started = False
+        untracked_model_mutation = False
         rollback_actions = []
         metadata_save_started = False
         original_group_map = None
@@ -515,7 +518,7 @@ class ExecuteHandler(adsk.core.CommandEventHandler):
                 new_group_name = _find_input(inputs, 'pm_group_rename').value.strip()
                 _rename_group(
                     design, selected_group, new_group_name, group_map,
-                    alias_map, mark_model_mutation)
+                    alias_map, mark_model_mutation, rollback_actions)
                 mark_model_mutation()
                 metadata_save_started = True
                 _save_group_map(design, group_map, alias_map)
@@ -613,6 +616,7 @@ class ExecuteHandler(adsk.core.CommandEventHandler):
                 if not expr:
                     raise ValueError('Initial expression cannot be empty.')
                 value = adsk.core.ValueInput.createByString(expr)
+                untracked_model_mutation = True
                 mark_model_mutation()
                 new_param = params.add(fusion_name, value, unit, comment)
                 if not new_param:
@@ -639,7 +643,8 @@ class ExecuteHandler(adsk.core.CommandEventHandler):
                             attribute, rollback_error, traceback.format_exc()))
             if (metadata_save_started
                     and original_group_map is not None
-                    and original_alias_map is not None):
+                    and original_alias_map is not None
+                    and not rollback_errors):
                 try:
                     _save_group_map(
                         design, original_group_map, original_alias_map)
@@ -661,6 +666,13 @@ class ExecuteHandler(adsk.core.CommandEventHandler):
                 _failed_apply_may_have_mutated = False
                 error_message = (
                     'The parameter changes were rolled back after the Apply '
+                    'failed.\n\n{}'.format(error_message))
+            elif ((rollback_actions or metadata_save_started)
+                  and not untracked_model_mutation):
+                mutation_started = False
+                _failed_apply_may_have_mutated = False
+                error_message = (
+                    'The model changes were rolled back after the Apply '
                     'failed.\n\n{}'.format(error_message))
             elif mutation_started:
                 _failed_apply_may_have_mutated = True
