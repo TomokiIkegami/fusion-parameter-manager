@@ -21,7 +21,7 @@ _CMD_ID = 'ParameterManager_Open'
 _CMD_NAME = 'Parameter Manager'
 _REOPEN_EVENT_ID = 'ParameterManager_Reopen'
 _WORKSPACE_ID = 'FusionSolidEnvironment'
-_PANEL_ID = 'PlasticConfigurePanel'
+_PANEL_NAME = 'Configure'
 _ATTR_GROUP = 'ParameterManager'
 _ATTR_KEY = 'groupMap'
 _ATTR_ALIAS_KEY = 'parameterAliasMap'
@@ -47,6 +47,15 @@ def _debug_log(message):
     timestamp = time.strftime('%Y-%m-%d %H:%M:%S')
     with open(_DEBUG_LOG_PATH, 'a', encoding='utf-8') as log_file:
         log_file.write('[{}] {}\n'.format(timestamp, message))
+
+
+def _toolbar_panel_by_name(workspace, panel_name):
+    panels = workspace.toolbarPanels
+    for index in range(panels.count):
+        panel = panels.item(index)
+        if panel and panel.name.strip().lower() == panel_name.lower():
+            return panel
+    return None
 
 
 def _active_design():
@@ -849,11 +858,17 @@ def run(context):
         _add_handlers(cmd_def.commandCreated, on_created)
 
         workspace = _ui.workspaces.itemById(_WORKSPACE_ID)
-        panel = workspace.toolbarPanels.itemById(_PANEL_ID)
+        panel = _toolbar_panel_by_name(workspace, _PANEL_NAME)
         if not panel:
+            panel_names = [
+                '{} ({})'.format(
+                    workspace.toolbarPanels.item(index).name,
+                    workspace.toolbarPanels.item(index).id)
+                for index in range(workspace.toolbarPanels.count)]
             raise RuntimeError(
-                'Could not find the Configure toolbar panel "{}".'
-                .format(_PANEL_ID))
+                'Could not find the "{}" toolbar panel. Available panels '
+                '(name and ID): {}'
+                .format(_PANEL_NAME, ', '.join(panel_names)))
         control = panel.controls.itemById(_CMD_ID)
         if not control:
             panel.controls.addCommand(cmd_def)
@@ -878,7 +893,7 @@ def stop(context):
         _failed_apply_may_have_mutated = False
         if _ui:
             workspace = _ui.workspaces.itemById(_WORKSPACE_ID)
-            panel = workspace.toolbarPanels.itemById(_PANEL_ID)
+            panel = _toolbar_panel_by_name(workspace, _PANEL_NAME)
             if panel:
                 control = panel.controls.itemById(_CMD_ID)
                 if control:
