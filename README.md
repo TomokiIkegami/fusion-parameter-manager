@@ -2,6 +2,13 @@
 　Fusionで、パラメータをグループ化して管理できるアドインです。
 
 
+<img width="2402" height="1358" alt="fusion_parameter_manager_add_new_group" src="https://github.com/user-attachments/assets/7517cf11-6050-4331-b435-b3bd82b27000" />
+
+
+<img width="2402" height="1358" alt="fusion_parameter_manager_execute_command_from_configure_tab" src="https://github.com/user-attachments/assets/13ff37b5-8db8-45dd-8dbf-96216cdf66f6" />
+
+
+
 ## インストール方法
 1. このGitHubレポジトリを「Download zip」します。
 2. ZIPを展開し、`ParameterManager` フォルダをFusionアドイン用フォルダに配置します。
