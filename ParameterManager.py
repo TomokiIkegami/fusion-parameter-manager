@@ -21,7 +21,7 @@ _CMD_ID = 'ParameterManager_Open'
 _CMD_NAME = 'Parameter Manager'
 _REOPEN_EVENT_ID = 'ParameterManager_Reopen'
 _WORKSPACE_ID = 'FusionSolidEnvironment'
-_PANEL_ID = 'SolidConfigurePanel'
+_PANEL_ID = 'PlasticConfigurePanel'
 _ATTR_GROUP = 'ParameterManager'
 _ATTR_KEY = 'groupMap'
 _ATTR_ALIAS_KEY = 'parameterAliasMap'
@@ -850,6 +850,10 @@ def run(context):
 
         workspace = _ui.workspaces.itemById(_WORKSPACE_ID)
         panel = workspace.toolbarPanels.itemById(_PANEL_ID)
+        if not panel:
+            raise RuntimeError(
+                'Could not find the Configure toolbar panel "{}".'
+                .format(_PANEL_ID))
         control = panel.controls.itemById(_CMD_ID)
         if not control:
             panel.controls.addCommand(cmd_def)
@@ -875,9 +879,10 @@ def stop(context):
         if _ui:
             workspace = _ui.workspaces.itemById(_WORKSPACE_ID)
             panel = workspace.toolbarPanels.itemById(_PANEL_ID)
-            control = panel.controls.itemById(_CMD_ID)
-            if control:
-                control.deleteMe()
+            if panel:
+                control = panel.controls.itemById(_CMD_ID)
+                if control:
+                    control.deleteMe()
             cmd_def = _ui.commandDefinitions.itemById(_CMD_ID)
             if cmd_def:
                 cmd_def.deleteMe()
