@@ -30,6 +30,93 @@ _NO_PARAM = '(No parameters in this group)'
 _GROUP_ACTION_NONE = 'No group action'
 _GROUP_ACTION_RENAME = 'Rename selected group'
 _GROUP_ACTION_DELETE = 'Delete selected group'
+_language = 'en'
+_TRANSLATIONS = {
+    'ja': {
+        'Parameter Manager': 'パラメータマネージャー',
+        'Configure': 'コンフィギュレーション',
+        'Manage user parameters in named groups.': 'ユーザーパラメータをグループごとに管理します。',
+        'Close': '閉じる',
+        '1. Select a group (or type a new group name).\n2. Edit an existing parameter, or add a new one. The other section is disabled while editing or adding. After applying, the dialog reopens automatically.':
+            '1. グループを選択するか、新しいグループ名を入力します。\n2. 既存パラメータの編集、または新しいパラメータの追加を行います。編集中はもう一方のセクションが無効になります。「適用」後、ダイアログは自動的に再表示されます。',
+        '1. Group': '1. グループ',
+        'New group name (for new parameter)': '新しいパラメータのグループ名',
+        '2. Edit parameter': '2. パラメータを編集',
+        'Select a parameter in the chosen group to edit its name, expression, or comment.':
+            '選択したグループのパラメータを選び、名前、式、コメントを編集します。',
+        'Parameter to edit': '編集するパラメータ',
+        'Parameter name': 'パラメータ名',
+        'Expression': '式',
+        'Comment': 'コメント',
+        '3. Add new parameter': '3. 新しいパラメータを追加',
+        'Enter a display name (e.g. zPosition). Fusion stores it as <group>_<name>; Parameter Manager shows the display name. This section is disabled while editing an existing parameter.':
+            '表示名（例: zPosition）を入力します。Fusionには<グループ>_<名前>として保存され、Parameter Managerでは表示名を使用します。既存パラメータの編集中はこのセクションが無効になります。',
+        'Initial expression': '初期式',
+        'Unit': '単位',
+        '4. Manage selected group': '4. 選択中のグループを管理',
+        'Rename or delete the group selected in step 1.': '手順1で選択したグループの名前変更または削除を行います。',
+        'Group action': 'グループ操作',
+        'New group name': '新しいグループ名',
+        'Unclassified': '未分類',
+        '(No parameters in this group)': 'このグループにパラメータはありません',
+        'No group action': '操作しない',
+        'Rename selected group': '選択中のグループ名を変更',
+        'Delete selected group': '選択中のグループを削除',
+        'Open a Fusion design before using Parameter Manager.': 'Parameter Managerを使用する前にFusionデザインを開いてください。',
+        'Changes were applied, but Parameter Manager could not reopen automatically. It has now been opened manually.':
+            '変更は適用されましたが、Parameter Managerを自動的に再表示できませんでした。手動で開き直してください。',
+        'Parameter Manager could not confirm the previous close. Your unapplied edits have been restored; review them before applying.':
+            '前回の終了を確認できませんでした。未適用の編集内容を復元したので、適用前に確認してください。',
+        'Parameter Manager error:\n{}': 'Parameter Managerのエラー:\n{}',
+        'Could not load parameter details:\n{}': 'パラメータの詳細を読み込めませんでした:\n{}',
+        'The Unclassified group cannot be renamed.': '「未分類」グループの名前は変更できません。',
+        'Group names must start with a letter or underscore and contain only letters, numbers, and underscores.':
+            'グループ名は英字またはアンダースコアで始まり、英数字とアンダースコアのみ使用できます。',
+        'The new group name is the same as the current name.': '新しいグループ名が現在の名前と同じです。',
+        'A group named "{}" already exists.': '「{}」というグループは既に存在します。',
+        'Cannot rename the group because Fusion parameter "{}" already exists.':
+            'Fusionパラメータ「{}」が既に存在するため、グループ名を変更できません。',
+        'The Unclassified group cannot be deleted.': '「未分類」グループは削除できません。',
+        'Cannot delete this group because "{}" would duplicate a name in Unclassified.':
+            '「{}」が「未分類」内の名前と重複するため、このグループを削除できません。',
+        'Select a valid group action.': '有効なグループ操作を選択してください。',
+        'Enter a parameter name to add a new parameter.': '追加するパラメータ名を入力してください。',
+        'A parameter named "{}" already exists in group "{}".':
+            'パラメータ「{}」はグループ「{}」に既に存在します。',
+        'A Fusion parameter named "{}" already exists.': 'Fusionパラメータ「{}」は既に存在します。',
+        'Parameter names must start with a letter or underscore and contain only letters, numbers, and underscores.':
+            'パラメータ名は英字またはアンダースコアで始まり、英数字とアンダースコアのみ使用できます。',
+        'A Fusion parameter named "{}" already exists. Choose a different name or group.':
+            'Fusionパラメータ「{}」は既に存在します。別の名前またはグループを指定してください。',
+        'Initial expression cannot be empty.': '初期式を入力してください。',
+        'Fusion could not create the parameter "{}". Check the expression and unit.':
+            'Fusionでパラメータ「{}」を作成できませんでした。式と単位を確認してください。',
+        'The parameter changes were rolled back after the Apply failed.\n\n{}':
+            '適用に失敗したため、パラメータの変更を元に戻しました。\n\n{}',
+        'The model changes were rolled back after the Apply failed.\n\n{}':
+            '適用に失敗したため、モデルの変更を元に戻しました。\n\n{}',
+        'The Fusion model may have been partially changed. Rollback could not restore all values; the editor will not be restored to avoid selecting a different parameter.\n\n{}\n\n{}':
+            'Fusionモデルが一部変更された可能性があります。すべての値を復元できなかったため、別のパラメータを誤って選択しないよう編集画面は復元しません。\n\n{}\n\n{}',
+        'The Fusion model may have been partially changed. The editor will not be restored to avoid selecting a different parameter. Verify the model before retrying.\n\n{}':
+            'Fusionモデルが一部変更された可能性があります。別のパラメータを誤って選択しないよう編集画面は復元しません。再試行前にモデルを確認してください。\n\n{}',
+        'Parameter Manager could not apply the changes:\n{}':
+            'Parameter Managerで変更を適用できませんでした:\n{}',
+        'Close without applying your changes?\nSelect No to return to editing.':
+            '変更を適用せずに閉じますか？\n編集に戻るには「いいえ」を選択してください。',
+        'Your unapplied edits have been restored; review them before applying.':
+            '未適用の編集内容を復元しました。適用前に確認してください。',
+        'Parameter Manager could not return to editing. Your unapplied edits are preserved; reopen it manually to restore them.':
+            '編集画面に戻れませんでした。未適用の編集内容は保持されています。手動で開き直して復元してください。',
+        'Parameter Manager could not return to editing. Your unapplied edits are preserved; reopen it manually to restore them.\n{}':
+            '編集画面に戻れませんでした。未適用の編集内容は保持されています。手動で開き直して復元してください。\n{}',
+        'Changes were applied, but Parameter Manager could not reopen. Reopen it manually; the previous selection will be restored.':
+            '変更は適用されましたが、Parameter Managerを再表示できませんでした。手動で開き直してください。前回の選択内容は復元されます。',
+        'Changes were applied, but Parameter Manager could not reopen. Reopen it manually; the previous selection will be restored.\n{}':
+            '変更は適用されましたが、Parameter Managerを再表示できませんでした。手動で開き直してください。前回の選択内容は復元されます。\n{}',
+        'Failed to start Parameter Manager:\n{}': 'Parameter Managerを起動できませんでした:\n{}',
+        'Failed to stop Parameter Manager:\n{}': 'Parameter Managerを終了できませんでした:\n{}',
+    },
+}
 _reopen_after_execute = False
 _next_selection = None
 _reopen_timer = None
@@ -43,17 +130,48 @@ _RESTORE_STRING_INPUT_IDS = (
     'pm_add_comment', 'pm_group_rename')
 
 
+def _tr(text):
+    return _TRANSLATIONS.get(_language, {}).get(text, text)
+
+
+def _selected_group(dropdown):
+    selected = _selected_name(dropdown)
+    return _UNCLASSIFIED if selected == _tr(_UNCLASSIFIED) else selected
+
+
+def _selected_group_action(dropdown):
+    selected = _selected_name(dropdown)
+    for action in (
+            _GROUP_ACTION_NONE, _GROUP_ACTION_RENAME, _GROUP_ACTION_DELETE):
+        if selected == _tr(action):
+            return action
+    return selected
+
+
 def _debug_log(message):
     timestamp = time.strftime('%Y-%m-%d %H:%M:%S')
     with open(_DEBUG_LOG_PATH, 'a', encoding='utf-8') as log_file:
         log_file.write('[{}] {}\n'.format(timestamp, message))
 
 
+def _detect_language():
+    try:
+        fusion_language = _app.preferences.generalPreferences.userLanguage
+        if fusion_language == adsk.core.UserLanguages.JapaneseLanguage:
+            return 'ja'
+    except Exception:
+        _debug_log(
+            'Could not detect Fusion UI language; using English.\n{}'
+            .format(traceback.format_exc()))
+    return 'en'
+
+
 def _toolbar_panel_by_name(workspace, panel_name):
     panels = workspace.toolbarPanels
     for index in range(panels.count):
         panel = panels.item(index)
-        if panel and panel.name.strip().lower() == panel_name.lower():
+        if panel and panel.name.strip().lower() in (
+                panel_name.lower(), _tr(panel_name).lower()):
             return panel
     return None
 
@@ -137,13 +255,14 @@ def _rename_group(
         design, old_group, new_group, group_map, alias_map,
         on_mutation=None, rollback_actions=None):
     if old_group == _UNCLASSIFIED:
-        raise ValueError('The Unclassified group cannot be renamed.')
+        raise ValueError(_tr('The Unclassified group cannot be renamed.'))
     if not re.match(r'^[A-Za-z_][A-Za-z0-9_]*$', new_group):
-        raise ValueError('Group names must start with a letter or underscore and contain only letters, numbers, and underscores.')
+        raise ValueError(_tr(
+            'Group names must start with a letter or underscore and contain only letters, numbers, and underscores.'))
     if new_group == old_group:
-        raise ValueError('The new group name is the same as the current name.')
+        raise ValueError(_tr('The new group name is the same as the current name.'))
     if new_group in _groups_for_design(design, group_map):
-        raise ValueError('A group named "{}" already exists.'.format(new_group))
+        raise ValueError(_tr('A group named "{}" already exists.').format(new_group))
 
     params = design.userParameters
     group_params = _parameters_in_group(design, group_map, old_group, alias_map)
@@ -155,7 +274,7 @@ def _rename_group(
             new_name = '{}_{}'.format(new_group, alias_map[old_name])
             if new_name in planned_names or params.itemByName(new_name):
                 raise ValueError(
-                    'Cannot rename the group because Fusion parameter "{}" already exists.'
+                    _tr('Cannot rename the group because Fusion parameter "{}" already exists.')
                     .format(new_name))
             planned_names.add(new_name)
             rename_pairs.append((param, old_name, new_name))
@@ -180,7 +299,7 @@ def _rename_group(
 
 def _delete_group(design, group_name, group_map, alias_map):
     if group_name == _UNCLASSIFIED:
-        raise ValueError('The Unclassified group cannot be deleted.')
+        raise ValueError(_tr('The Unclassified group cannot be deleted.'))
 
     group_params = _parameters_in_group(design, group_map, group_name, alias_map)
     unclassified_names = {
@@ -192,7 +311,7 @@ def _delete_group(design, group_name, group_map, alias_map):
         display_name = _parameter_display_name(param, alias_map)
         if display_name in unclassified_names:
             raise ValueError(
-                'Cannot delete this group because "{}" would duplicate a name in Unclassified.'
+                _tr('Cannot delete this group because "{}" would duplicate a name in Unclassified.')
                 .format(display_name))
         unclassified_names.add(display_name)
 
@@ -226,16 +345,16 @@ def _has_unapplied_changes(inputs, edit_baseline):
     return (
         _edit_parameter_values(inputs) != edit_baseline
         or _new_parameter_input_active(inputs)
-        or _selected_name(_find_input(inputs, 'pm_group_action'))
+        or _selected_group_action(_find_input(inputs, 'pm_group_action'))
         != _GROUP_ACTION_NONE
     )
 
 
 def _snapshot_command_inputs(inputs):
     snapshot = {
-        'pm_group': _selected_name(_find_input(inputs, 'pm_group')),
+        'pm_group': _selected_group(_find_input(inputs, 'pm_group')),
         'pm_parameter': _selected_name(_find_input(inputs, 'pm_parameter')),
-        'pm_group_action': _selected_name(
+        'pm_group_action': _selected_group_action(
             _find_input(inputs, 'pm_group_action')),
     }
     for input_id in _RESTORE_STRING_INPUT_IDS:
@@ -246,7 +365,7 @@ def _snapshot_command_inputs(inputs):
 def _update_parameter_editor_state(inputs, edit_baseline):
     adding = _new_parameter_input_active(inputs)
     editing = _edit_parameter_values(inputs) != edit_baseline
-    group_action = _selected_name(_find_input(inputs, 'pm_group_action'))
+    group_action = _selected_group_action(_find_input(inputs, 'pm_group_action'))
     managing_group = group_action != _GROUP_ACTION_NONE
 
     for input_id in ('pm_edit_title', 'pm_parameter', 'pm_name', 'pm_expression', 'pm_comment'):
@@ -270,14 +389,16 @@ def _selected_name(dropdown):
     return dropdown.selectedItem.name
 
 
-def _populate_dropdown(dropdown, values, selected='', fallback=''):
+def _populate_dropdown(
+        dropdown, values, selected='', fallback='', translate_values=()):
     dropdown.listItems.clear()
     if not values:
         values = [fallback] if fallback else [_UNCLASSIFIED]
     found = False
     for value in values:
         is_selected = (value == selected)
-        dropdown.listItems.add(value, is_selected, '')
+        label = _tr(value) if value in translate_values else value
+        dropdown.listItems.add(label, is_selected, '')
         found = found or is_selected
     if not found and dropdown.listItems.count:
         dropdown.listItems.item(0).isSelected = True
@@ -285,7 +406,7 @@ def _populate_dropdown(dropdown, values, selected='', fallback=''):
 
 def _refresh_parameter_dropdown_for_group(
         inputs, design, group_map, alias_map, selected=None):
-    group_name = _selected_name(_find_input(inputs, 'pm_group'))
+    group_name = _selected_group(_find_input(inputs, 'pm_group'))
     param_dd = _find_input(inputs, 'pm_parameter')
     names = [_parameter_display_name(p, alias_map)
              for p in _parameters_in_group(design, group_map, group_name, alias_map)]
@@ -293,14 +414,14 @@ def _refresh_parameter_dropdown_for_group(
     _populate_dropdown(
         param_dd, names,
         current if current in names else (names[0] if names else ''),
-        fallback=_NO_PARAM
+        fallback=_NO_PARAM, translate_values=(_NO_PARAM,)
     )
 
 
 def _selected_parameter(inputs, design, group_map, alias_map):
-    group_name = _selected_name(_find_input(inputs, 'pm_group'))
+    group_name = _selected_group(_find_input(inputs, 'pm_group'))
     display_name = _selected_name(_find_input(inputs, 'pm_parameter'))
-    if not display_name or display_name == _NO_PARAM:
+    if not display_name or display_name == _tr(_NO_PARAM):
         return None
     return next(
         (param for param in _parameters_in_group(
@@ -337,32 +458,30 @@ class CommandCreatedHandler(adsk.core.CommandCreatedEventHandler):
         try:
             design = _active_design()
             if not design:
-                _ui.messageBox('Open a Fusion design before using Parameter Manager.')
+                _ui.messageBox(_tr(
+                    'Open a Fusion design before using Parameter Manager.'))
                 return
 
             recovery_error = _pending_reopen_error
             restore_snapshot = _restore_input_snapshot
             if recovery_error == 'apply':
                 _ui.messageBox(
-                    'Changes were applied, but Parameter Manager could not '
-                    'reopen automatically. It has now been opened manually.')
+                    _tr('Changes were applied, but Parameter Manager could not reopen automatically. It has now been opened manually.'))
             elif recovery_error == 'close':
                 restore_snapshot = _pending_close_snapshot
                 _ui.messageBox(
-                    'Parameter Manager could not confirm the previous close. '
-                    'Your unapplied edits have been restored; review them '
-                    'before applying.')
+                    _tr('Parameter Manager could not confirm the previous close. Your unapplied edits have been restored; review them before applying.'))
 
             group_map = _get_group_map(design)
             alias_map = _get_parameter_alias_map(design)
             cmd = args.command
             cmd.isExecutedWhenPreEmpted = False
-            cmd.cancelButtonText = 'Close'
+            cmd.cancelButtonText = _tr('Close')
             inputs = cmd.commandInputs
 
             inputs.addTextBoxCommandInput(
-                'pm_info', 'Parameter Manager',
-                '1. Select a group (or type a new group name).\n2. Edit an existing parameter, or add a new one. The other section is disabled while editing or adding. After applying, the dialog reopens automatically.',
+                'pm_info', _tr('Parameter Manager'),
+                _tr('1. Select a group (or type a new group name).\n2. Edit an existing parameter, or add a new one. The other section is disabled while editing or adding. After applying, the dialog reopens automatically.'),
                 2, True)
 
             # Step 1: Select or create group
@@ -373,49 +492,59 @@ class CommandCreatedHandler(adsk.core.CommandCreatedEventHandler):
                 preferred_parameter = restore_snapshot.get(
                     'pm_parameter', preferred_parameter)
             group_dd = inputs.addDropDownCommandInput(
-                'pm_group', '1. Group',
+                'pm_group', _tr('1. Group'),
                 adsk.core.DropDownStyles.TextListDropDownStyle)
             _populate_dropdown(
                 group_dd, groups,
-                preferred_group if preferred_group in groups else groups[0])
+                preferred_group if preferred_group in groups else groups[0],
+                translate_values=(_UNCLASSIFIED,))
 
-            inputs.addStringValueInput('pm_new_group', 'New group name (for new parameter)', '')
+            inputs.addStringValueInput(
+                'pm_new_group', _tr('New group name (for new parameter)'), '')
 
             # Step 2: Edit existing parameter in selected group
             inputs.addTextBoxCommandInput(
-                'pm_edit_title', '2. Edit parameter',
-                'Select a parameter in the chosen group to edit its name, expression, or comment.',
+                'pm_edit_title', _tr('2. Edit parameter'),
+                _tr('Select a parameter in the chosen group to edit its name, expression, or comment.'),
                 2, True)
 
             param_dd = inputs.addDropDownCommandInput(
-                'pm_parameter', 'Parameter to edit',
+                'pm_parameter', _tr('Parameter to edit'),
                 adsk.core.DropDownStyles.TextListDropDownStyle)
 
-            inputs.addStringValueInput('pm_name', 'Parameter name', '')
-            inputs.addStringValueInput('pm_expression', 'Expression', '')
-            inputs.addStringValueInput('pm_comment', 'Comment', '')
+            inputs.addStringValueInput('pm_name', _tr('Parameter name'), '')
+            inputs.addStringValueInput('pm_expression', _tr('Expression'), '')
+            inputs.addStringValueInput('pm_comment', _tr('Comment'), '')
 
             # Step 3: Add new parameter to selected/new group
             inputs.addTextBoxCommandInput(
-                'pm_add_title', '3. Add new parameter',
-                'Enter a display name (e.g. zPosition). Fusion stores it as <group>_<name>; Parameter Manager shows the display name. This section is disabled while editing an existing parameter.',
+                'pm_add_title', _tr('3. Add new parameter'),
+                _tr('Enter a display name (e.g. zPosition). Fusion stores it as <group>_<name>; Parameter Manager shows the display name. This section is disabled while editing an existing parameter.'),
                 2, True)
-            inputs.addStringValueInput('pm_add_suffix', 'Parameter name', '')
-            inputs.addStringValueInput('pm_add_expression', 'Initial expression', '0 mm')
-            inputs.addStringValueInput('pm_add_unit', 'Unit', 'mm')
-            inputs.addStringValueInput('pm_add_comment', 'Comment', '')
+            inputs.addStringValueInput(
+                'pm_add_suffix', _tr('Parameter name'), '')
+            inputs.addStringValueInput(
+                'pm_add_expression', _tr('Initial expression'), '0 mm')
+            inputs.addStringValueInput('pm_add_unit', _tr('Unit'), 'mm')
+            inputs.addStringValueInput('pm_add_comment', _tr('Comment'), '')
 
             inputs.addTextBoxCommandInput(
-                'pm_group_manage_title', '4. Manage selected group',
-                'Rename or delete the group selected in step 1.',
+                'pm_group_manage_title', _tr('4. Manage selected group'),
+                _tr('Rename or delete the group selected in step 1.'),
                 1, True)
             group_action = inputs.addDropDownCommandInput(
-                'pm_group_action', 'Group action',
+                'pm_group_action', _tr('Group action'),
                 adsk.core.DropDownStyles.TextListDropDownStyle)
-            group_action.listItems.add(_GROUP_ACTION_NONE, True, '')
-            group_action.listItems.add(_GROUP_ACTION_RENAME, False, '')
-            group_action.listItems.add(_GROUP_ACTION_DELETE, False, '')
-            inputs.addStringValueInput('pm_group_rename', 'New group name', '')
+            _populate_dropdown(
+                group_action,
+                [_GROUP_ACTION_NONE, _GROUP_ACTION_RENAME,
+                 _GROUP_ACTION_DELETE],
+                _GROUP_ACTION_NONE,
+                translate_values=(
+                    _GROUP_ACTION_NONE, _GROUP_ACTION_RENAME,
+                    _GROUP_ACTION_DELETE))
+            inputs.addStringValueInput(
+                'pm_group_rename', _tr('New group name'), '')
 
             _refresh_parameter_dropdown_for_group(
                 inputs, design, group_map, alias_map, preferred_parameter)
@@ -430,7 +559,10 @@ class CommandCreatedHandler(adsk.core.CommandCreatedEventHandler):
                     group_action,
                     [_GROUP_ACTION_NONE, _GROUP_ACTION_RENAME,
                      _GROUP_ACTION_DELETE],
-                    restore_snapshot['pm_group_action'])
+                    restore_snapshot['pm_group_action'],
+                    translate_values=(
+                        _GROUP_ACTION_NONE, _GROUP_ACTION_RENAME,
+                        _GROUP_ACTION_DELETE))
 
             on_input = InputChangedHandler()
             on_input.reset_edit_baseline(inputs)
@@ -458,7 +590,8 @@ class CommandCreatedHandler(adsk.core.CommandCreatedEventHandler):
             _restore_input_snapshot = None
             _next_selection = None
         except:
-            _ui.messageBox('Parameter Manager error:\n{}'.format(traceback.format_exc()))
+            _ui.messageBox(_tr('Parameter Manager error:\n{}').format(
+                traceback.format_exc()))
 
 
 class InputChangedHandler(adsk.core.InputChangedEventHandler):
@@ -489,7 +622,8 @@ class InputChangedHandler(adsk.core.InputChangedEventHandler):
             _load_selected_parameter(args.inputs, design, group_map, alias_map)
             self.reset_edit_baseline(args.inputs)
         except:
-            _ui.messageBox('Could not load parameter details:\n{}'.format(traceback.format_exc()))
+            _ui.messageBox(_tr('Could not load parameter details:\n{}').format(
+                traceback.format_exc()))
 
 
 class ExecuteHandler(adsk.core.CommandEventHandler):
@@ -520,9 +654,10 @@ class ExecuteHandler(adsk.core.CommandEventHandler):
             original_alias_map = dict(alias_map)
             params = design.userParameters
 
-            selected_group = _selected_name(_find_input(inputs, 'pm_group')) or _UNCLASSIFIED
+            selected_group = _selected_group(_find_input(inputs, 'pm_group')) or _UNCLASSIFIED
             selected_parameter = _selected_name(_find_input(inputs, 'pm_parameter'))
-            group_action = _selected_name(_find_input(inputs, 'pm_group_action'))
+            group_action = _selected_group_action(
+                _find_input(inputs, 'pm_group_action'))
             if group_action == _GROUP_ACTION_RENAME:
                 new_group_name = _find_input(inputs, 'pm_group_rename').value.strip()
                 _rename_group(
@@ -544,7 +679,7 @@ class ExecuteHandler(adsk.core.CommandEventHandler):
                 _reopen_after_execute = True
                 return
             if group_action != _GROUP_ACTION_NONE:
-                raise ValueError('Select a valid group action.')
+                raise ValueError(_tr('Select a valid group action.'))
 
             new_group = _find_input(inputs, 'pm_new_group').value.strip()
             target_group = new_group if new_group else selected_group
@@ -552,7 +687,8 @@ class ExecuteHandler(adsk.core.CommandEventHandler):
             add_name = _find_input(inputs, 'pm_add_suffix').value.strip()
             adding = _new_parameter_input_active(inputs)
             if adding and not add_name:
-                raise ValueError('Enter a parameter name to add a new parameter.')
+                raise ValueError(_tr(
+                    'Enter a parameter name to add a new parameter.'))
 
             # Adding a parameter and editing an existing one are separate actions.
             param = _selected_parameter(inputs, design, group_map, alias_map)
@@ -572,11 +708,13 @@ class ExecuteHandler(adsk.core.CommandEventHandler):
                         if (existing.name != old_name
                                 and _parameter_display_name(existing, alias_map) == requested_name):
                             raise ValueError(
-                                'A parameter named "{}" already exists in group "{}".'
+                                _tr('A parameter named "{}" already exists in group "{}".')
                                 .format(requested_name, target_group))
 
                     if new_name != old_name and params.itemByName(new_name):
-                        raise ValueError('A Fusion parameter named "{}" already exists.'.format(new_name))
+                        raise ValueError(_tr(
+                            'A Fusion parameter named "{}" already exists.'
+                            .format(new_name)))
 
                     old_expression = param.expression
                     old_comment = param.comment
@@ -605,31 +743,35 @@ class ExecuteHandler(adsk.core.CommandEventHandler):
             # Add a new parameter when its name is filled.
             if add_name:
                 if not re.match(r'^[A-Za-z_][A-Za-z0-9_]*$', target_group):
-                    raise ValueError('Group names must start with a letter or underscore and contain only letters, numbers, and underscores.')
+                    raise ValueError(_tr(
+                        'Group names must start with a letter or underscore and contain only letters, numbers, and underscores.'))
                 if not re.match(r'^[A-Za-z_][A-Za-z0-9_]*$', add_name):
-                    raise ValueError('Parameter names must start with a letter or underscore and contain only letters, numbers, and underscores.')
+                    raise ValueError(_tr(
+                        'Parameter names must start with a letter or underscore and contain only letters, numbers, and underscores.'))
                 if any(_parameter_display_name(param, alias_map) == add_name
                        for param in _parameters_in_group(
                            design, group_map, target_group, alias_map)):
                     raise ValueError(
-                        'A parameter named "{}" already exists in group "{}".'
+                        _tr('A parameter named "{}" already exists in group "{}".')
                         .format(add_name, target_group))
                 fusion_name = '{}_{}'.format(target_group, add_name)
                 if params.itemByName(fusion_name):
                     raise ValueError(
-                        'A Fusion parameter named "{}" already exists. Choose a different name or group.'
+                        _tr('A Fusion parameter named "{}" already exists. Choose a different name or group.')
                         .format(fusion_name))
                 expr = _find_input(inputs, 'pm_add_expression').value.strip()
                 unit = _find_input(inputs, 'pm_add_unit').value.strip()
                 comment = _find_input(inputs, 'pm_add_comment').value
                 if not expr:
-                    raise ValueError('Initial expression cannot be empty.')
+                    raise ValueError(_tr('Initial expression cannot be empty.'))
                 value = adsk.core.ValueInput.createByString(expr)
                 untracked_model_mutation = True
                 mark_model_mutation()
                 new_param = params.add(fusion_name, value, unit, comment)
                 if not new_param:
-                    raise RuntimeError('Fusion could not create the parameter "{}". Check the expression and unit.'.format(fusion_name))
+                    raise RuntimeError(_tr(
+                        'Fusion could not create the parameter "{}". Check the expression and unit.')
+                        .format(fusion_name))
                 group_map[fusion_name] = target_group
                 alias_map[fusion_name] = add_name
                 selected_parameter = add_name
@@ -665,33 +807,28 @@ class ExecuteHandler(adsk.core.CommandEventHandler):
             if rollback_errors:
                 _failed_apply_may_have_mutated = True
                 error_message = (
-                    'The Fusion model may have been partially changed. '
-                    'Rollback could not restore all values; the editor will '
-                    'not be restored to avoid selecting a different parameter.\n\n'
-                    '{}\n\n{}'.format(
-                        error_message, '\n'.join(rollback_errors)))
+                    _tr('The Fusion model may have been partially changed. Rollback could not restore all values; the editor will not be restored to avoid selecting a different parameter.\n\n{}\n\n{}')
+                    .format(error_message, '\n'.join(rollback_errors)))
             elif parameter_edit_started:
                 mutation_started = False
                 _failed_apply_may_have_mutated = False
                 error_message = (
-                    'The parameter changes were rolled back after the Apply '
-                    'failed.\n\n{}'.format(error_message))
+                    _tr('The parameter changes were rolled back after the Apply failed.\n\n{}')
+                    .format(error_message))
             elif ((rollback_actions or metadata_save_started)
                   and not untracked_model_mutation):
                 mutation_started = False
                 _failed_apply_may_have_mutated = False
                 error_message = (
-                    'The model changes were rolled back after the Apply '
-                    'failed.\n\n{}'.format(error_message))
+                    _tr('The model changes were rolled back after the Apply failed.\n\n{}')
+                    .format(error_message))
             elif mutation_started:
                 _failed_apply_may_have_mutated = True
                 error_message = (
-                    'The Fusion model may have been partially changed. '
-                    'The editor will not be restored to avoid selecting a '
-                    'different parameter. Verify the model before retrying.\n\n'
-                    '{}'.format(error_message))
+                    _tr('The Fusion model may have been partially changed. The editor will not be restored to avoid selecting a different parameter. Verify the model before retrying.\n\n{}')
+                    .format(error_message))
             _ui.messageBox(
-                'Parameter Manager could not apply the changes:\n{}'
+                _tr('Parameter Manager could not apply the changes:\n{}')
                 .format(error_message))
 
 
@@ -776,15 +913,12 @@ class ReopenCommandHandler(adsk.core.CustomEventHandler):
                     return
                 _pending_reopen_error = 'apply'
                 _ui.messageBox(
-                    'Changes were applied, but Parameter Manager could not '
-                    'reopen. Reopen it manually; the previous selection '
-                    'will be restored.')
+                    _tr('Changes were applied, but Parameter Manager could not reopen. Reopen it manually; the previous selection will be restored.'))
             except:
                 _pending_reopen_error = 'apply'
                 _ui.messageBox(
-                    'Changes were applied, but Parameter Manager could not '
-                    'reopen. Reopen it manually; the previous selection '
-                    'will be restored.\n{}'.format(traceback.format_exc()))
+                    _tr('Changes were applied, but Parameter Manager could not reopen. Reopen it manually; the previous selection will be restored.\n{}')
+                    .format(traceback.format_exc()))
             return
 
         snapshot = _pending_close_snapshot
@@ -793,8 +927,8 @@ class ReopenCommandHandler(adsk.core.CustomEventHandler):
         _pending_close_snapshot = None
         try:
             result = _ui.messageBox(
-                'Close without applying your changes?\nSelect No to return to editing.',
-                'Parameter Manager',
+                _tr('Close without applying your changes?\nSelect No to return to editing.'),
+                _tr('Parameter Manager'),
                 adsk.core.MessageBoxButtonTypes.YesNoButtonType)
             if result == adsk.core.DialogResults.DialogYes:
                 return
@@ -807,22 +941,21 @@ class ReopenCommandHandler(adsk.core.CustomEventHandler):
             _pending_close_snapshot = snapshot
             _pending_reopen_error = 'close'
             _ui.messageBox(
-                'Parameter Manager could not return to editing. Your '
-                'unapplied edits are preserved; reopen it manually to restore them.')
+                _tr('Parameter Manager could not return to editing. Your unapplied edits are preserved; reopen it manually to restore them.'))
         except:
             _restore_input_snapshot = None
             _pending_close_snapshot = snapshot
             _pending_reopen_error = 'close'
             _ui.messageBox(
-                'Parameter Manager could not return to editing. Your '
-                'unapplied edits are preserved; reopen it manually to '
-                'restore them.\n{}'.format(traceback.format_exc()))
+                _tr('Parameter Manager could not return to editing. Your unapplied edits are preserved; reopen it manually to restore them.\n{}')
+                .format(traceback.format_exc()))
 
 
 def run(context):
     global _app, _ui, _reopen_after_execute, _next_selection, _reopen_timer
     global _pending_close_snapshot, _restore_input_snapshot
     global _pending_reopen_error, _failed_apply_may_have_mutated
+    global _language
     try:
         if _reopen_timer:
             _reopen_timer.cancel()
@@ -838,6 +971,8 @@ def run(context):
         with open(_DEBUG_LOG_PATH, 'w', encoding='utf-8') as log_file:
             log_file.write('Parameter Manager debug log\n')
         _debug_log('Add-in run() started')
+        _language = _detect_language()
+        _debug_log('Detected Fusion UI language: {}'.format(_language))
 
         _app.unregisterCustomEvent(_REOPEN_EVENT_ID)
         reopen_event = _app.registerCustomEvent(_REOPEN_EVENT_ID)
@@ -851,8 +986,8 @@ def run(context):
             existing.deleteMe()
 
         cmd_def = cmd_defs.addButtonDefinition(
-            _CMD_ID, _CMD_NAME,
-            'Manage user parameters in named groups.',
+            _CMD_ID, _tr(_CMD_NAME),
+            _tr('Manage user parameters in named groups.'),
             '')
         on_created = CommandCreatedHandler()
         _add_handlers(cmd_def.commandCreated, on_created)
@@ -868,13 +1003,14 @@ def run(context):
             raise RuntimeError(
                 'Could not find the "{}" toolbar panel. Available panels '
                 '(name and ID): {}'
-                .format(_PANEL_NAME, ', '.join(panel_names)))
+                .format(_tr(_PANEL_NAME), ', '.join(panel_names)))
         control = panel.controls.itemById(_CMD_ID)
         if not control:
             panel.controls.addCommand(cmd_def)
     except:
         if _ui:
-            _ui.messageBox('Failed to start Parameter Manager:\n{}'.format(traceback.format_exc()))
+            _ui.messageBox(_tr('Failed to start Parameter Manager:\n{}').format(
+                traceback.format_exc()))
 
 
 def stop(context):
@@ -906,4 +1042,5 @@ def stop(context):
         _debug_log('Add-in stopped; handlers remaining={}'.format(len(_handlers)))
     except:
         if _ui:
-            _ui.messageBox('Failed to stop Parameter Manager:\n{}'.format(traceback.format_exc()))
+            _ui.messageBox(_tr('Failed to stop Parameter Manager:\n{}').format(
+                traceback.format_exc()))
