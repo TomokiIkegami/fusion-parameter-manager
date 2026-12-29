@@ -87,6 +87,8 @@ _TRANSLATIONS = {
             'グループ「{}」には「{}」が既に存在します。',
         'A Fusion parameter named "{}" already exists.':
             'Fusionパラメータ「{}」は既に存在します。',
+        'Fusion did not accept the parameter name "{}".':
+            'Fusionでパラメータ名「{}」を設定できませんでした。',
         'Parameter names must start with a letter or underscore and contain only letters, numbers, and underscores.':
             'パラメータ名は英字または「_」で始め、英数字と「_」のみ使用してください。',
         'A Fusion parameter named "{}" already exists. Choose a different name or group.':
@@ -252,6 +254,12 @@ def _parameters_in_group(design, group_map, group_name, alias_map=None):
               if _group_for_parameter(p, group_map) == group_name]
     params.sort(key=lambda p: _parameter_display_name(p, alias_map).lower())
     return params
+
+
+def _validate_parameter_name(name):
+    if not re.match(r'^[A-Za-z_][A-Za-z0-9_]*$', name):
+        raise ValueError(_tr(
+            'Parameter names must start with a letter or underscore and contain only letters, numbers, and underscores.'))
 
 
 def _rename_group(
@@ -701,6 +709,8 @@ class ExecuteHandler(adsk.core.CommandEventHandler):
                 comment = _find_input(inputs, 'pm_comment').value
 
                 if requested_name and expression:
+                    if requested_name != _parameter_display_name(param, alias_map):
+                        _validate_parameter_name(requested_name)
                     old_name = param.name
                     has_alias = old_name in alias_map
                     new_name = ('{}_{}'.format(target_group, requested_name)
@@ -725,6 +735,10 @@ class ExecuteHandler(adsk.core.CommandEventHandler):
                         rollback_actions.append((param, 'name', old_name))
                         mark_model_mutation()
                         param.name = new_name
+                        if param.name != new_name:
+                            raise ValueError(_tr(
+                                'Fusion did not accept the parameter name "{}".')
+                                .format(new_name))
 
                     rollback_actions.append(
                         (param, 'expression', old_expression))
@@ -747,9 +761,7 @@ class ExecuteHandler(adsk.core.CommandEventHandler):
                 if not re.match(r'^[A-Za-z_][A-Za-z0-9_]*$', target_group):
                     raise ValueError(_tr(
                         'Group names must start with a letter or underscore and contain only letters, numbers, and underscores.'))
-                if not re.match(r'^[A-Za-z_][A-Za-z0-9_]*$', add_name):
-                    raise ValueError(_tr(
-                        'Parameter names must start with a letter or underscore and contain only letters, numbers, and underscores.'))
+                _validate_parameter_name(add_name)
                 if any(_parameter_display_name(param, alias_map) == add_name
                        for param in _parameters_in_group(
                            design, group_map, target_group, alias_map)):
