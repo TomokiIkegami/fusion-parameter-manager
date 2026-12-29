@@ -51,7 +51,7 @@ _TRANSLATIONS = {
         '3. Add new parameter': '3. 新しいパラメータを追加',
         'Enter a display name (e.g. zPosition). Fusion stores it as <group>_<name>; Parameter Manager shows the display name. This section is disabled while editing an existing parameter.':
             '表示名（例: zPosition）を入力します。Fusionには<グループ>_<名前>として保存され、Parameter Managerでは表示名を使用します。既存パラメータの編集中はこのセクションが無効になります。',
-        'Initial expression': '初期式',
+        'Initial expression': '初期値',
         'Unit': '単位',
         '4. Manage selected group': '4. 選択中のグループを管理',
         'Rename or delete the group selected in step 1.': '手順1で選択したグループの名前変更または削除を行います。',
