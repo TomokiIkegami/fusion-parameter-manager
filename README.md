@@ -17,11 +17,14 @@
 6. `ParameterManager` を選択し、「起動時に実行」をチェックを入れてから 「実行」 します。
 7. 起動後は、「ソリッド / サーフェス / メッシュ / シートメタル / プラスチック」 の各タブで共有される 「コンフィギュレーション」 パネルから Parameter Manager を開きます。
 
+## 表示言語
+　Parameter ManagerはFusionの言語設定に合わせて、表示言語を切り替えます。Fusionが日本語の場合は日本語で表示し、それ以外の言語では英語で表示します。
+
 
 ## 開発情報
 - Python
 - Autodesk Fusion API (`adsk.core`, `adsk.fusion`)
-- Version: 0.3.3
+- Version: 0.3.7
 
 ## LICENSE
 　This project is licensed under MIT License. See the LICENSE file for details.
