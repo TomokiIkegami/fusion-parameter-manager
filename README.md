@@ -24,7 +24,7 @@
 ## 開発情報
 - Python
 - Autodesk Fusion API (`adsk.core`, `adsk.fusion`)
-- Version: 0.3.6
+- Version: 0.3.7
 
 ## LICENSE
 　This project is licensed under MIT License. See the LICENSE file for details.

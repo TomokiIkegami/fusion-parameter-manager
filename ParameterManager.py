@@ -38,83 +38,86 @@ _TRANSLATIONS = {
         'Manage user parameters in named groups.': 'ユーザーパラメータをグループごとに管理します。',
         'Close': '閉じる',
         '1. Select a group (or type a new group name).\n2. Edit an existing parameter, or add a new one. The other section is disabled while editing or adding. After applying, the dialog reopens automatically.':
-            '1. グループを選択するか、新しいグループ名を入力します。\n2. 既存パラメータの編集、または新しいパラメータの追加を行います。編集中はもう一方のセクションが無効になります。「適用」後、ダイアログは自動的に再表示されます。',
-        '1. Group': '1. グループ',
-        'New group name (for new parameter)': '新しいパラメータのグループ名',
-        '2. Edit parameter': '2. パラメータを編集',
+            '1. グループを選択します（新規作成する場合は下の欄に入力）。\n2. 既存パラメータの編集、または新規追加を行います。片方を編集中はもう一方が無効になり、確定後にダイアログが再表示されます。',
+        '1. Group': '1. グループ選択',
+        'New group name (for new parameter)': '新規追加用のグループ名（任意）',
+        '2. Edit parameter': '2. 既存パラメータの編集',
         'Select a parameter in the chosen group to edit its name, expression, or comment.':
-            '選択したグループのパラメータを選び、名前、式、コメントを編集します。',
-        'Parameter to edit': '編集するパラメータ',
-        'Parameter name': 'パラメータ名',
+            '選択したグループ内のパラメータを選び、表示名・式・コメントを編集します。',
+        'Parameter to edit': '編集対象',
+        'Parameter name': '表示名',
         'Expression': '式',
         'Comment': 'コメント',
-        '3. Add new parameter': '3. 新しいパラメータを追加',
+        '3. Add new parameter': '3. パラメータの新規追加',
         'Enter a display name (e.g. zPosition). Fusion stores it as <group>_<name>; Parameter Manager shows the display name. This section is disabled while editing an existing parameter.':
-            '表示名（例: zPosition）を入力します。Fusionには<グループ>_<名前>として保存され、Parameter Managerでは表示名を使用します。既存パラメータの編集中はこのセクションが無効になります。',
+            '追加する表示名（例: zPosition）を入力します。Fusionには <グループ>_<表示名> で保存されます。既存パラメータの編集中は無効になります。',
         'Initial expression': '初期式',
         'Unit': '単位',
-        '4. Manage selected group': '4. 選択中のグループを管理',
-        'Rename or delete the group selected in step 1.': '手順1で選択したグループの名前変更または削除を行います。',
-        'Group action': 'グループ操作',
-        'New group name': '新しいグループ名',
+        '4. Manage selected group': '4. グループ操作',
+        'Rename or delete the group selected in step 1.':
+            '手順1で選んだグループの名前変更または削除を行います（削除時は「未分類」へ移動）。',
+        'Group action': '操作内容',
+        'New group name': '変更後のグループ名',
         'Unclassified': '未分類',
         '(No parameters in this group)': 'このグループにパラメータはありません',
-        'No group action': '操作しない',
-        'Rename selected group': '選択中のグループ名を変更',
-        'Delete selected group': '選択中のグループを削除',
-        'Open a Fusion design before using Parameter Manager.': 'Parameter Managerを使用する前にFusionデザインを開いてください。',
+        'No group action': '変更しない',
+        'Rename selected group': 'グループ名を変更',
+        'Delete selected group': 'グループを削除',
+        'Open a Fusion design before using Parameter Manager.':
+            '先にFusionのデザインを開いてから実行してください。',
         'Changes were applied, but Parameter Manager could not reopen automatically. It has now been opened manually.':
-            '変更は適用されましたが、Parameter Managerを自動的に再表示できませんでした。手動で開き直してください。',
+            '変更は反映されましたが、自動再表示に失敗したため手動で開きました。',
         'Parameter Manager could not confirm the previous close. Your unapplied edits have been restored; review them before applying.':
-            '前回の終了を確認できませんでした。未適用の編集内容を復元したので、適用前に確認してください。',
-        'Parameter Manager error:\n{}': 'Parameter Managerのエラー:\n{}',
-        'Could not load parameter details:\n{}': 'パラメータの詳細を読み込めませんでした:\n{}',
-        'The Unclassified group cannot be renamed.': '「未分類」グループの名前は変更できません。',
+            '前回の終了状態を確認できなかったため、未反映の入力内容を復元しました。内容を確認してから確定してください。',
+        'Parameter Manager error:\n{}': 'エラーが発生しました:\n{}',
+        'Could not load parameter details:\n{}': 'パラメータ情報の読み込みに失敗しました:\n{}',
+        'The Unclassified group cannot be renamed.': '「未分類」グループは名前を変更できません。',
         'Group names must start with a letter or underscore and contain only letters, numbers, and underscores.':
-            'グループ名は英字またはアンダースコアで始まり、英数字とアンダースコアのみ使用できます。',
-        'The new group name is the same as the current name.': '新しいグループ名が現在の名前と同じです。',
-        'A group named "{}" already exists.': '「{}」というグループは既に存在します。',
+            'グループ名は英字または「_」で始め、英数字と「_」のみ使用してください。',
+        'The new group name is the same as the current name.': '変更後のグループ名が現在の名前と同じです。',
+        'A group named "{}" already exists.': 'グループ「{}」は既に存在します。',
         'Cannot rename the group because Fusion parameter "{}" already exists.':
             'Fusionパラメータ「{}」が既に存在するため、グループ名を変更できません。',
         'The Unclassified group cannot be deleted.': '「未分類」グループは削除できません。',
         'Cannot delete this group because "{}" would duplicate a name in Unclassified.':
-            '「{}」が「未分類」内の名前と重複するため、このグループを削除できません。',
+            '「{}」が「未分類」と重複するため、グループを削除できません。',
         'Select a valid group action.': '有効なグループ操作を選択してください。',
-        'Enter a parameter name to add a new parameter.': '追加するパラメータ名を入力してください。',
+        'Enter a parameter name to add a new parameter.': '追加するパラメータの表示名を入力してください。',
         'A parameter named "{}" already exists in group "{}".':
-            'パラメータ「{}」はグループ「{}」に既に存在します。',
-        'A Fusion parameter named "{}" already exists.': 'Fusionパラメータ「{}」は既に存在します。',
+            'グループ「{}」には「{}」が既に存在します。',
+        'A Fusion parameter named "{}" already exists.':
+            'Fusionパラメータ「{}」は既に存在します。',
         'Parameter names must start with a letter or underscore and contain only letters, numbers, and underscores.':
-            'パラメータ名は英字またはアンダースコアで始まり、英数字とアンダースコアのみ使用できます。',
+            'パラメータ名は英字または「_」で始め、英数字と「_」のみ使用してください。',
         'A Fusion parameter named "{}" already exists. Choose a different name or group.':
-            'Fusionパラメータ「{}」は既に存在します。別の名前またはグループを指定してください。',
+            'Fusionパラメータ「{}」が既に存在します。名前またはグループを変更してください。',
         'Initial expression cannot be empty.': '初期式を入力してください。',
         'Fusion could not create the parameter "{}". Check the expression and unit.':
-            'Fusionでパラメータ「{}」を作成できませんでした。式と単位を確認してください。',
+            'パラメータ「{}」を作成できませんでした。式と単位を確認してください。',
         'The parameter changes were rolled back after the Apply failed.\n\n{}':
-            '適用に失敗したため、パラメータの変更を元に戻しました。\n\n{}',
+            '反映に失敗したため、パラメータの変更を元に戻しました。\n\n{}',
         'The model changes were rolled back after the Apply failed.\n\n{}':
-            '適用に失敗したため、モデルの変更を元に戻しました。\n\n{}',
+            '反映に失敗したため、モデルの変更を元に戻しました。\n\n{}',
         'The Fusion model may have been partially changed. Rollback could not restore all values; the editor will not be restored to avoid selecting a different parameter.\n\n{}\n\n{}':
-            'Fusionモデルが一部変更された可能性があります。すべての値を復元できなかったため、別のパラメータを誤って選択しないよう編集画面は復元しません。\n\n{}\n\n{}',
+            'モデルが一部変更された可能性があります。ロールバックを完了できなかったため、誤選択を防ぐ目的で入力内容は復元しません。\n\n{}\n\n{}',
         'The Fusion model may have been partially changed. The editor will not be restored to avoid selecting a different parameter. Verify the model before retrying.\n\n{}':
-            'Fusionモデルが一部変更された可能性があります。別のパラメータを誤って選択しないよう編集画面は復元しません。再試行前にモデルを確認してください。\n\n{}',
+            'モデルが一部変更された可能性があります。誤選択を防ぐ目的で入力内容は復元しません。再実行前にモデルを確認してください。\n\n{}',
         'Parameter Manager could not apply the changes:\n{}':
-            'Parameter Managerで変更を適用できませんでした:\n{}',
+            '変更を反映できませんでした:\n{}',
         'Close without applying your changes?\nSelect No to return to editing.':
-            '変更を適用せずに閉じますか？\n編集に戻るには「いいえ」を選択してください。',
+            '変更を反映せずに閉じますか？\n編集に戻る場合は「いいえ」を選択してください。',
         'Your unapplied edits have been restored; review them before applying.':
-            '未適用の編集内容を復元しました。適用前に確認してください。',
+            '未反映の入力内容を復元しました。内容を確認してから確定してください。',
         'Parameter Manager could not return to editing. Your unapplied edits are preserved; reopen it manually to restore them.':
-            '編集画面に戻れませんでした。未適用の編集内容は保持されています。手動で開き直して復元してください。',
+            '編集画面に戻れませんでした。入力内容は保持されているため、手動で開き直して復元してください。',
         'Parameter Manager could not return to editing. Your unapplied edits are preserved; reopen it manually to restore them.\n{}':
-            '編集画面に戻れませんでした。未適用の編集内容は保持されています。手動で開き直して復元してください。\n{}',
+            '編集画面に戻れませんでした。入力内容は保持されているため、手動で開き直して復元してください。\n{}',
         'Changes were applied, but Parameter Manager could not reopen. Reopen it manually; the previous selection will be restored.':
-            '変更は適用されましたが、Parameter Managerを再表示できませんでした。手動で開き直してください。前回の選択内容は復元されます。',
+            '変更は反映されましたが、再表示に失敗しました。手動で開き直すと前回の選択状態が復元されます。',
         'Changes were applied, but Parameter Manager could not reopen. Reopen it manually; the previous selection will be restored.\n{}':
-            '変更は適用されましたが、Parameter Managerを再表示できませんでした。手動で開き直してください。前回の選択内容は復元されます。\n{}',
-        'Failed to start Parameter Manager:\n{}': 'Parameter Managerを起動できませんでした:\n{}',
-        'Failed to stop Parameter Manager:\n{}': 'Parameter Managerを終了できませんでした:\n{}',
+            '変更は反映されましたが、再表示に失敗しました。手動で開き直すと前回の選択状態が復元されます。\n{}',
+        'Failed to start Parameter Manager:\n{}': '起動に失敗しました:\n{}',
+        'Failed to stop Parameter Manager:\n{}': '終了に失敗しました:\n{}',
     },
 }
 _reopen_after_execute = False
@@ -712,9 +715,8 @@ class ExecuteHandler(adsk.core.CommandEventHandler):
                                 .format(requested_name, target_group))
 
                     if new_name != old_name and params.itemByName(new_name):
-                        raise ValueError(_tr(
-                            'A Fusion parameter named "{}" already exists.'
-                            .format(new_name)))
+                        raise ValueError(
+                            _tr('A Fusion parameter named "{}" already exists.').format(new_name))
 
                     old_expression = param.expression
                     old_comment = param.comment
